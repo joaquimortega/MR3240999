@@ -38,7 +38,7 @@ namespace ReverseCarleson
 variable {Θ : ℂ → ℂ} {a : ℂ}
 
 /-- The Frostman shift `Θ_a = (Θ - a) / (1 - conj a Θ)`. -/
-def frostmanShift (a : ℂ) (Θ : ℂ → ℂ) (z : ℂ) : ℂ := (Θ z - a) / (1 - conj a * Θ z)
+@[expose] def frostmanShift (a : ℂ) (Θ : ℂ → ℂ) (z : ℂ) : ℂ := (Θ z - a) / (1 - conj a * Θ z)
 
 private theorem frostmanShift_eq_blaschkeFactor (ha : ‖a‖ < 1) (Θ : ℂ → ℂ) (z : ℂ) :
     ReverseCarleson.frostmanShift a Θ z = blaschkeFactor a (Θ z) :=

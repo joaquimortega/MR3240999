@@ -8,8 +8,6 @@ module
 public import ReverseCarleson.Model.Origin
 public import ReverseCarleson.Model.Crofoot
 public import ReverseCarleson.Model.Aleksandrov
-import all ReverseCarleson.Model.Clark
-import all ReverseCarleson.Model.Crofoot
 
 /-!
 # Theorem 3.1: failure of the reproducing kernel thesis in the model spaces
@@ -20,8 +18,6 @@ import all ReverseCarleson.Model.Crofoot
   measure is comparable to the Clark measure `σ` of `Θ_a / z`, and the statement only asks for some
   `μ`, so we take `μ = σ` and put the factor into the embedding,
   `J f = √(1 - |a|²) / (1 + conj a ζ) · J_a (U f)`, where `U` is the Crofoot transform.
-* `import all` is used only to unfold `InDiscAlgebra` and `frostmanShift`, whose bodies are not
-  exposed by their modules.
 -/
 
 open MeasureTheory Metric Set Filter Topology TauCeti
