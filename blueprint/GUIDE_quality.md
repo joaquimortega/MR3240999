@@ -2,7 +2,7 @@
 The proofs are complete (tag `quality-base`). The quality pass improves the code without changing what is proved. Work only in your worktree and only in the files given to you.
 The build rules of `GUIDE_impl.md` stay in force: `scripts/lbuild` (one build at a time, memory cap), never `lake update`/`clean`/`cache`, no `leanchecker`, no push, no change in `.lake/packages`.
 
-**Fixed.** `ReverseCarleson/Defs.lean`; `ReverseCarleson/Main.lean`; the names, statements and docstrings of the theorems in `comparator/challenge.json`; the names and statements of public declarations that files outside
+**Fixed.** `ReverseCarleson/Defs.lean`; the names, statements and docstrings of the theorems in `comparator/challenge.json`; the names and statements of public declarations that files outside
 your list use. If one of them should change, write it in the report. Do not add `set_option`, `nolint`, `maxHeartbeats`, `native_decide`, axioms or `sorry`.
 
 - **Q1, library duplicates.** For each general-purpose lemma (about `ℝ`, `ℝ≥0∞`, measures, polynomials, inner product spaces, …), private or not: search Mathlib, Tau Ceti and AnalysisToolkit
