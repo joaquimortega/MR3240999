@@ -1,0 +1,28 @@
+name = "ReverseCarleson"
+version = "0.1.0"
+defaultTargets = ["ReverseCarleson"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# Common library of complex analysis tools; Mathlib and Tau Ceti come through it, with its pins.
+[[require]]
+name = "AnalysisToolkit"
+git = "https://github.com/joaquimortega/AnalysisToolkit"
+rev = "v0.3.0"
+
+[[lean_lib]]
+name = "ReverseCarleson"
+[lean_lib.leanOptions]
+weak.linter.mathlibStandardSet = true
+weak.linter.unusedVariables.analyzeTactics = true
+weak.linter.style.longFile = 1500
+
+# Self-contained statements file and its solution, checked by the comparator (see comparator/).
+[[lean_lib]]
+name = "ReverseCarlesonChallenge"
+
+[[lean_lib]]
+name = "ReverseCarlesonSolution"
