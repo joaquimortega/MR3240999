@@ -10,7 +10,13 @@ public import ReverseCarleson.PaleyWiener.Kadets
 /-!
 # The reproducing kernel thesis fails in the Paley–Wiener space
 
-The Remark of Section 2.
+The measure `μ = ∑_{n ≠ 0} δ_{x_n}`, `x_n = n ± 1/8`, is a Carleson measure for `PW_π` and satisfies
+the reverse inequality for the normalized reproducing kernels, but not for all of `PW_π` (the Remark
+of Section 2 of Hartmann, Massaneda, Nicolau and Ortega-Cerdà, *Reverse Carleson measures in Hardy
+spaces*, MR3240999).
+
+The first and the last statement follow from the sampling properties of `x_n` and `0` proved in
+`Kadets`. For the kernels, two or about `|Im w|` points near `w` are enough for a lower bound.
 
 ## Implementation notes
 
@@ -44,15 +50,8 @@ private theorem pwKernel_eq (w : ℂ) : pwKernel w = paleyWienerKernel π (conj 
 private theorem lineNormSq_pwKernel_eq_integral (w : ℂ) :
     lineNormSq (pwKernel w)
       = ENNReal.ofReal (∫ x : ℝ, ‖paleyWienerKernel π (conj w) x‖ ^ 2) := by
-  have hL := memLp_paleyWienerKernel Real.pi_pos.le (conj w)
-  have hint : Integrable (fun x : ℝ ↦ ‖paleyWienerKernel π (conj w) x‖ ^ 2) :=
-    (memLp_two_iff_integrable_sq_norm hL.aestronglyMeasurable).1 hL
-  have he (z : ℂ) : ‖z‖ₑ ^ 2 = ENNReal.ofReal (‖z‖ ^ 2) := by
-    rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-  unfold lineNormSq
   rw [pwKernel_eq]
-  simp_rw [he]
-  rw [← ofReal_integral_eq_lintegral_ofReal hint (.of_forall fun _ ↦ sq_nonneg _)]
+  exact lineNormSq_eq_ofReal_integral (memLp_paleyWienerKernel Real.pi_pos.le (conj w))
 
 /-- The integral with respect to the measure of the example is the sum over the points. -/
 private theorem lintegral_pwMeasure (g : ℂ → ℝ≥0∞) :
@@ -147,13 +146,6 @@ private theorem norm_sin_sq_div_le {w z : ℂ} {R : ℝ} (hR : ‖z - w‖ ≤ R
   rw [pwKernel, ite_eq_right h, norm_div, div_pow, norm_mul, Complex.norm_real,
     Real.norm_of_nonneg Real.pi_pos.le]
   gcongr
-
-/-- The points of the example are within `1/8` of the integers. -/
-private theorem abs_pwPoint_sub_le (n : ℤ) : |pwPoint n - n| ≤ 1 / 8 := by
-  unfold pwPoint
-  split_ifs
-  · rw [add_sub_cancel_left, abs_of_nonneg (by norm_num)]
-  · rw [show (n : ℝ) - 1 / 8 - n = -(1 / 8) by ring, abs_neg, abs_of_nonneg (by norm_num)]
 
 private theorem norm_pwPoint_sub_le (n : ℤ) (w : ℂ) :
     ‖(pwPoint n : ℂ) - w‖ ≤ |(n : ℝ) - w.re| + 1 / 8 + |w.im| := by

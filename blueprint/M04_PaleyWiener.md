@@ -25,3 +25,7 @@ Hence `A = U(1 + U^{-1}(A-U))` is invertible (Neumann series; `U^{-1}` has norm 
 Then divide by the norm: `|pwNormalizedKernel|² = |pwKernel|²/lineNormSq`, `0 < lineNormSq < ∞`.
 
 *Simplification* (NOTEBOOK, not used): `S ∪ {1/8}` is the zero set of `sin(π(z-1/8)/2) sin(π(z-7/8)/2)`, so `sin(π(z-1/8)/2) sin(π(z-7/8)/2)/(z-1/8)` is a function of `PW_π` that vanishes on `S`: the Kadets–Ingham theorem is not needed.
+
+## Implementation notes
+* `A - U` is not summed as a series of operators: each entry `((A - U)φ)_n` is dominated by the `n`-th entry of one vector of `ℓ²(ℤ)` of norm at most `κ‖φ‖` (`sum_norm_sq_sub_le`). `U` is `repr` of the toolkit's Hilbert basis; `(Uφ)_n = (2π)^{-1/2} f(n)`, and `A` is `U` plus a perturbation of norm `≤ κ`.
+* `|x_n - n| ≤ 1/8` is the public `abs_pwPoint_sub_le`, and `lineNormSq f = ∫|f|²` for `f ∈ L²` is the public `lineNormSq_eq_ofReal_integral` (both in `Kadets`).

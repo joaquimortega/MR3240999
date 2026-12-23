@@ -6,15 +6,21 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import ReverseCarleson.Defs
+public import TauCeti.Analysis.Complex.Conformal.PseudoHyperbolic
 public import TauCeti.Analysis.Fourier.Hardy.HarmonicMajorant
 public import TauCeti.Analysis.Fourier.Hardy.ReproducingKernel
 
 /-!
 # Multiplication by an inner function and the model space
 
-Multiplication by an inner function is an isometry of `H²`; `K_Θ` is the orthogonal complement of
-its range. The reproducing kernels of `K_Θ`, and the formula for the norm of `f / (1 - conj a Θ)`
-that is behind the Clark measures and the Crofoot transform.
+For an inner function `Θ`, multiplication by `Θ` is an isometry `innerMul` of `H²`, and the model
+space `K_Θ` is the orthogonal complement of its range (Section 3 of Hartmann, Massaneda, Nicolau
+and Ortega-Cerdà, *Reverse Carleson measures in Hardy spaces*, MR3240999). The file also gives the
+backward shift, the reproducing kernels of `K_Θ`, and the formula for the norm of
+`f / (1 - conj a Θ)` that is behind the Clark measures and the Crofoot transform.
+
+Since `IsInner` only says that `|Θ(r e(t))| → 1` for almost every `t`, the isometry is proved by
+computing the norms on the circles of radius `r < 1` and letting `r → 1⁻`.
 
 ## Implementation notes
 
@@ -34,9 +40,8 @@ variable {Θ : ℂ → ℂ}
 
 private theorem diskFunction_sub' (x y : HardySpace) {z : ℂ} (hz : ‖z‖ < 1) :
     (x - y).diskFunction z = x.diskFunction z - y.diskFunction z := by
-  have h := (x - y).diskFunction_add y hz
-  rw [sub_add_cancel] at h
-  rw [h, add_sub_cancel_right]
+  simpa [HardySpace.diskEvaluation_apply] using
+    map_sub (HardySpace.diskEvaluation ⟨z, mem_ball_zero_iff.2 hz⟩) x y
 
 /-- Two functions of `H²` with the same holomorphic function in the disc are equal. -/
 theorem eq_of_eqOn_diskFunction {x y : HardySpace}
@@ -58,12 +63,32 @@ private theorem memLp_comp_circle (h : HardySpace) {r : ℝ} (hr : |r| < 1) :
   (continuous_comp_circle h.differentiableOn_diskFunction hr).memLp_of_hasCompactSupport
     (HasCompactSupport.of_compactSpace _)
 
+/-- For `|w| ≤ 1` the denominator `1 - conj a * w` has modulus at least `1 - |a|`. -/
+theorem one_sub_norm_le_norm_one_sub_conj_mul (a : ℂ) {w : ℂ} (hw : ‖w‖ ≤ 1) :
+    1 - ‖a‖ ≤ ‖1 - conj a * w‖ := by
+  refine le_trans ?_ (norm_sub_norm_le _ _)
+  rw [norm_one, norm_mul, Complex.norm_conj]
+  exact sub_le_sub_left (mul_le_of_le_one_right (norm_nonneg _) hw) _
+
+/-- Schwarz–Pick type estimate for the Möbius map with zero `a`: for `|a| < 1` and `|w| ≤ 1`,
+`1 - |(w - a) / (1 - conj a w)|² ≤ (1 - |a|²) / (1 - |a|)² * (1 - |w|²)`. -/
+theorem one_sub_norm_sq_moebius_le {a w : ℂ} (ha : ‖a‖ < 1) (hw : ‖w‖ ≤ 1) :
+    1 - ‖(w - a) / (1 - conj a * w)‖ ^ 2 ≤
+      (1 - ‖a‖ ^ 2) / (1 - ‖a‖) ^ 2 * (1 - ‖w‖ ^ 2) := by
+  have he := one_sub_pseudoHyperbolicExpr_sq_of_den_ne_zero
+    (one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one hw ha)
+  rw [pseudoHyperbolicExpr_def] at he
+  rw [he, mul_comm (1 - ‖w‖ ^ 2), div_mul_eq_mul_div]
+  refine div_le_div_of_nonneg_left (mul_nonneg ?_ ?_) (pow_pos (sub_pos.2 ha) 2)
+    (pow_le_pow_left₀ (sub_pos.2 ha).le (one_sub_norm_le_norm_one_sub_conj_mul a hw) 2)
+  · exact sub_nonneg.2 (pow_le_one₀ (norm_nonneg _) ha.le)
+  · exact sub_nonneg.2 (pow_le_one₀ (norm_nonneg _) hw)
+
 /-- The pairing of `H²` is the limit of the pairings on the circles of radius `r < 1`. -/
 theorem tendsto_integral_conj_diskFunction_mul (g f : HardySpace) :
     Tendsto (fun r : ℝ ↦ ∫ t : UnitAddCircle, conj (g.diskFunction (r * AddCircle.toCircle t)) *
       f.diskFunction (r * AddCircle.toCircle t) ∂AddCircle.haarAddCircle) (𝓝[<] 1)
       (𝓝 ⟪g, f⟫_ℂ) := by
-  classical
   let F : HardySpace → ℝ → Lp ℂ 2 (AddCircle.haarAddCircle (T := 1)) := fun h r ↦
     if hr : |r| < 1 then (memLp_comp_circle h hr).toLp _ else 0
   have hF (h : HardySpace) : Tendsto (F h) (𝓝[<] 1)
@@ -292,14 +317,9 @@ theorem diskFunction_eq_add_backwardShift (f : HardySpace) {z : ℂ} (hz : z ∈
   have hS : innerMul isInner_id (conj z • k) = k - k0 := by
     refine eq_of_eqOn_diskFunction fun v hv ↦ ?_
     have hv' : ‖v‖ < 1 := by simpa using hv
-    have hne : 1 - conj z * v ≠ 0 := by
-      refine sub_ne_zero.2 fun hc ↦ ?_
-      have : ‖conj z * v‖ < 1 := by
-        rw [norm_mul, Complex.norm_conj]
-        nlinarith [norm_nonneg z, norm_nonneg v]
-      rw [← hc, norm_one] at this
-      exact this.false
-    have hne' : 1 - v * conj z ≠ 0 := by rwa [mul_comm]
+    have hne' : 1 - v * conj z ≠ 0 := by
+      rw [mul_comm]
+      exact one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one hv'.le hz'
     rw [diskFunction_innerMul _ _ hv, diskFunction_sub' _ _ hv']
     simp only [HardySpace.diskFunction_smul, hk, hk0,
       HardySpace.diskFunction_reproducingKernel _ hv', map_zero, zero_mul, sub_zero, inv_one]
@@ -335,8 +355,7 @@ theorem norm_sq_eq_add_backwardShift (f : HardySpace) :
     rw [hg, diskFunction_innerMul _ _ h0]
     simp
   have hn : ‖k0‖ = 1 := by
-    refine (sq_eq_sq₀ (norm_nonneg _) zero_le_one).1 ?_
-    rw [hk0, HardySpace.norm_reproducingKernel_sq]
+    rw [hk0, HardySpace.norm_reproducingKernel]
     simp
   conv_lhs => rw [hf]
   rw [sq, norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero _ _ horth, norm_smul, hn, mul_one,
@@ -405,18 +424,30 @@ theorem eq_add_smul_innerMul (hΘ : IsInner Θ) {a : ℂ} (ha : ‖a‖ < 1) {f 
     g = f + conj a • innerMul hΘ g := by
   refine eq_of_eqOn_diskFunction fun z hz ↦ ?_
   have hz' : ‖z‖ < 1 := by simpa using hz
-  have hne : 1 - conj a * Θ z ≠ 0 := by
-    refine sub_ne_zero.2 fun hc ↦ ?_
-    have : ‖conj a * Θ z‖ < 1 := by
-      rw [norm_mul, Complex.norm_conj]
-      exact (mul_le_of_le_one_right (norm_nonneg _) (hΘ.norm_le_one z hz)).trans_lt ha
-    rw [← hc, norm_one] at this
-    exact this.false
+  have hne : 1 - conj a * Θ z ≠ 0 :=
+    one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (hΘ.norm_le_one z hz) ha
   rw [f.diskFunction_add _ hz', (innerMul hΘ g).diskFunction_smul, diskFunction_innerMul hΘ g hz]
   simp only [hg hz]
   generalize Θ z = c at hne ⊢
   field_simp
   ring
+
+/-- For an inner function `Θ` and `|a| < 1`, the quotient `h / (1 - conj a Θ)` of a function of
+`H²` is in `H²`. -/
+theorem exists_div_one_sub_conj_mul (hΘ : IsInner Θ) {a : ℂ} (ha : ‖a‖ < 1) (h : HardySpace) :
+    ∃ g : HardySpace,
+      EqOn g.diskFunction (fun z ↦ h.diskFunction z / (1 - conj a * Θ z)) (ball 0 1) := by
+  have ha' : 0 < 1 - ‖a‖ := sub_pos.2 ha
+  have hb : ∀ z ∈ ball (0 : ℂ) 1, 1 - ‖a‖ ≤ ‖1 - conj a * Θ z‖ := fun z hz ↦
+    one_sub_norm_le_norm_one_sub_conj_mul a (hΘ.norm_le_one z hz)
+  obtain ⟨g, hg, -⟩ := exists_mul_bounded (G := fun z ↦ (1 - conj a * Θ z)⁻¹)
+    (M := (1 - ‖a‖)⁻¹)
+    (((differentiableOn_const 1).sub (hΘ.differentiableOn.const_mul _)).inv
+      fun z hz ↦ norm_pos_iff.1 (ha'.trans_le (hb z hz)))
+    (fun z hz ↦ by
+      rw [norm_inv]
+      exact inv_anti₀ ha' (hb z hz)) h
+  exact ⟨g, fun z hz ↦ (hg hz).trans (inv_mul_eq_div _ _)⟩
 
 /-- For `f` in the model space and `|a| < 1`, `(1 - |a|²) ‖f / (1 - conj a Θ)‖² = ‖f‖²`. -/
 theorem exists_div_one_sub_mul (hΘ : IsInner Θ) {a : ℂ} (ha : ‖a‖ < 1) {f : HardySpace}
@@ -424,23 +455,9 @@ theorem exists_div_one_sub_mul (hΘ : IsInner Θ) {a : ℂ} (ha : ‖a‖ < 1) {
     ∃ g : HardySpace,
       EqOn g.diskFunction (fun z ↦ f.diskFunction z / (1 - conj a * Θ z)) (ball 0 1) ∧
       (1 - ‖a‖ ^ 2) * ‖g‖ ^ 2 = ‖f‖ ^ 2 := by
-  have hb : ∀ z ∈ ball (0 : ℂ) 1, 1 - ‖a‖ ≤ ‖1 - conj a * Θ z‖ := by
-    intro z hz
-    refine le_trans ?_ (norm_sub_norm_le _ _)
-    rw [norm_one, norm_mul, Complex.norm_conj]
-    exact sub_le_sub_left (mul_le_of_le_one_right (norm_nonneg _) (hΘ.norm_le_one z hz)) _
-  have ha' : 0 < 1 - ‖a‖ := sub_pos.2 ha
-  obtain ⟨g, hg, -⟩ := exists_mul_bounded (G := fun z ↦ (1 - conj a * Θ z)⁻¹)
-    (M := (1 - ‖a‖)⁻¹)
-    (((differentiableOn_const 1).sub (hΘ.differentiableOn.const_mul _)).inv
-      fun z hz ↦ norm_pos_iff.1 (ha'.trans_le (hb z hz)))
-    (fun z hz ↦ by
-      rw [norm_inv]
-      exact inv_anti₀ ha' (hb z hz)) f
-  have hg' : EqOn g.diskFunction (fun z ↦ f.diskFunction z / (1 - conj a * Θ z)) (ball 0 1) :=
-    fun z hz ↦ (hg hz).trans (inv_mul_eq_div _ _)
-  refine ⟨g, hg', ?_⟩
-  have he := eq_add_smul_innerMul hΘ ha hg'
+  obtain ⟨g, hg⟩ := exists_div_one_sub_conj_mul hΘ ha f
+  refine ⟨g, hg, ?_⟩
+  have he := eq_add_smul_innerMul hΘ ha hg
   have horth : ⟪f, conj a • innerMul hΘ g⟫_ℂ = 0 := by
     rw [inner_smul_right (𝕜 := ℂ) (E := HardySpace), inner_eq_zero_symm.1
       ((mem_modelSpace_iff hΘ).1 hf g), mul_zero]

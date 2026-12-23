@@ -11,13 +11,19 @@ public import TauCeti.Analysis.Complex.Conformal.BlaschkeProduct
 /-!
 # The dimension of the model space
 
-`K_Θ` has finite dimension `n` if and only if `Θ` is a Blaschke product of degree `n`.
+For an inner function `Θ`, the model space `K_Θ` has finite dimension `n` if and only if `Θ` is a
+Blaschke product of degree `n` (the description of finite dimensional model spaces used in Section 3
+of Hartmann, Massaneda, Nicolau and Ortega-Cerdà, MR3240999).
+
+Both directions go by induction on `n`, with one step: if `Θ = b_a Θ₁` with `b_a` a Blaschke factor,
+then `K_Θ = K_{Θ₁} + ℂ Θ₁ k_a`, where `k_a` is the kernel of `H²` at `a`
+(`finrank_modelSpace_blaschke_mul`). If `dim K_Θ` is finite and positive, an eigenvector of the
+backward shift is a multiple of some `k_a` with `Θ a = 0`, so `b_a` can be divided out.
 
 ## Implementation notes
 
-* SIMPLIFICATION: in `isFiniteBlaschke_of_finiteDimensional` the bound `‖μ‖ < 1` for the
-  eigenvalue of the backward shift follows from `norm_sq_eq_add_backwardShift`, without the
-  growth estimate at the boundary.
+* SIMPLIFICATION: the bound `‖μ‖ < 1` for the eigenvalue of the backward shift follows from
+  `norm_sq_eq_add_backwardShift`, without the growth estimate at the boundary.
 * On `modelSpace Θ` instance resolution does not identify the additive structure of the submodule
   with the one of the normed group, so `exists_eigenvector` is stated for an abstract space.
 -/
@@ -30,10 +36,6 @@ public noncomputable section
 namespace ReverseCarleson
 
 variable {Θ : ℂ → ℂ}
-
-private theorem blaschkeFactor_eq {a z : ℂ} (ha : ‖a‖ < 1) :
-    blaschkeFactor a z = (z - a) / (1 - conj a * z) :=
-  blaschkeFactor_of_norm_lt_one ha z
 
 /-- At almost every point (in fact everywhere) the radial limit of a function which is continuous
 on the closed disc and unimodular on the circle has modulus `1`. -/
@@ -94,7 +96,7 @@ theorem IsFiniteBlaschke.isInner {n : ℕ} (h : IsFiniteBlaschke Θ n) : IsInner
       exact Finset.prod_eq_one fun i _ ↦ norm_blaschkeFactor_eq_one (ha i).le hz
   refine hFi.congr fun z hz ↦ ?_
   rw [he hz]
-  simp only [hF, blaschkeFactor_eq (ha _)]
+  simp only [hF, blaschkeFactor_of_norm_lt_one (ha _)]
 
 /-- A zero `a` of an inner function in the disc can be divided out: `Θ = b_a Θ₁`, where
 `b_a(z) = (z - a) / (1 - conj a z)` and `Θ₁` is inner. -/
@@ -109,7 +111,8 @@ theorem IsInner.exists_eq_blaschke_mul (hΘ : IsInner Θ) {a : ℂ} (ha : ‖a�
     hΘ.differentiableOn.comp (isInner_blaschkeFactor ha').differentiableOn (hmaps ha')
   have hF0 : F 0 = 0 := by
     rw [hF]
-    simp only [blaschkeFactor_eq ha', sub_neg_eq_add, zero_add, mul_zero, sub_zero, div_one, h0]
+    simp only [blaschkeFactor_of_norm_lt_one ha', sub_neg_eq_add, zero_add, mul_zero, sub_zero,
+      div_one, h0]
   set Θ₁ : ℂ → ℂ := fun z ↦ dslope F 0 (blaschkeFactor a z) with hΘ₁
   have heq : ∀ z ∈ ball (0 : ℂ) 1, Θ z = blaschkeFactor a z * Θ₁ z := by
     intro z hz
@@ -117,19 +120,12 @@ theorem IsInner.exists_eq_blaschke_mul (hΘ : IsInner Θ) {a : ℂ} (ha : ‖a�
     rw [sub_zero, hF0, sub_zero, smul_eq_mul] at h1
     rw [hΘ₁, h1, hF]
     have hz1 : ‖z‖ < 1 := mem_ball_zero_iff.1 hz
-    have hne : 1 - conj a * z ≠ 0 := by
-      refine sub_ne_zero.2 fun hc ↦ ?_
-      have : ‖conj a * z‖ < 1 := by
-        rw [norm_mul, Complex.norm_conj]
-        exact (mul_le_of_le_one_right (norm_nonneg _) hz1.le).trans_lt ha
-      rw [← hc, norm_one] at this
-      exact this.false
-    have haa : 1 - conj a * a ≠ 0 := by
-      rw [Complex.conj_mul']
-      norm_cast
-      exact (sub_pos.2 (pow_lt_one₀ (norm_nonneg a) ha two_ne_zero)).ne'
+    have hne : 1 - conj a * z ≠ 0 :=
+      one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one hz1.le ha
+    have haa : 1 - conj a * a ≠ 0 :=
+      one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one ha.le ha
     have hinv : blaschkeFactor (-a) (blaschkeFactor a z) = z := by
-      rw [blaschkeFactor_eq ha', blaschkeFactor_eq ha, map_neg]
+      rw [blaschkeFactor_of_norm_lt_one ha', blaschkeFactor_of_norm_lt_one ha, map_neg]
       have h2 : 1 - -conj a * ((z - a) / (1 - conj a * z)) =
           (1 - conj a * a) / (1 - conj a * z) := by
         field_simp
@@ -154,7 +150,50 @@ theorem IsInner.exists_eq_blaschke_mul (hΘ : IsInner Θ) {a : ℂ} (ha : ‖a�
       hb.eventually_ne one_ne_zero] with r hr hr0
     rw [Pi.div_apply, heq _ (by simpa [abs_of_pos hr.1] using hr.2), norm_mul,
       mul_div_cancel_left₀ _ hr0]
-  · rw [heq z hz, blaschkeFactor_eq ha]
+  · rw [heq z hz, blaschkeFactor_of_norm_lt_one ha]
+
+/-- `f - Θ Θ* f` belongs to `K_Θ`, where `Θ*` is the adjoint of the multiplication by `Θ`. -/
+private theorem sub_innerMul_adjoint_mem (hΘ : IsInner Θ) (f : HardySpace) :
+    f - innerMul hΘ ((innerMul hΘ).toContinuousLinearMap.adjoint f) ∈ modelSpace Θ := by
+  refine (mem_modelSpace_iff hΘ).2 fun u ↦ ?_
+  rw [inner_sub_right, LinearIsometry.inner_map_map, ContinuousLinearMap.adjoint_inner_right]
+  exact sub_self _
+
+/-- The model space of a Blaschke factor is the line through the kernel of `H²` at its zero. -/
+private theorem eq_smul_reproducingKernel_of_mem {a : ℂ} (ha : ‖a‖ < 1) {g : HardySpace}
+    (hg : g ∈ modelSpace (blaschkeFactor a)) :
+    g = ((1 - conj a * a) * g.diskFunction a) •
+      HardySpace.reproducingKernel ⟨a, mem_ball_zero_iff.2 ha⟩ := by
+  have hb := isInner_blaschkeFactor ha
+  set ka := HardySpace.reproducingKernel ⟨a, mem_ball_zero_iff.2 ha⟩ with hka
+  refine eq_of_eqOn_diskFunction fun w hw ↦ ?_
+  have hw1 : ‖w‖ < 1 := mem_ball_zero_iff.1 hw
+  obtain ⟨k, hk, hr⟩ := exists_isModelKernel hb hw
+  have hkka : (k : HardySpace) = ((1 - conj a * a) / (1 - a * conj w)) • ka := by
+    refine eq_of_eqOn_diskFunction fun z hz ↦ ?_
+    have hz1 : ‖z‖ < 1 := mem_ball_zero_iff.1 hz
+    rw [hk hz, HardySpace.diskFunction_smul, hka,
+      HardySpace.diskFunction_reproducingKernel _ hz1]
+    have h1 : 1 - a * conj w ≠ 0 := by
+      have h := one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one hw1.le ha
+      simpa using (map_ne_zero (starRingEnd ℂ)).2 h
+    have h2 : 1 - conj a * z ≠ 0 :=
+      one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one hz1.le ha
+    have h3 : 1 - conj w * z ≠ 0 :=
+      one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one hz1.le hw1
+    have h4 : 1 - conj w * a ≠ 0 :=
+      one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one ha.le hw1
+    simp only [modelKernel, blaschkeFactor_of_norm_lt_one ha, map_div₀, map_sub, map_one,
+      map_mul, Complex.conj_conj]
+    field_simp [h1]
+    ring
+  have h1 := hr ⟨g, hg⟩
+  change ⟪(k : HardySpace), g⟫_ℂ = g.diskFunction w at h1
+  rw [hkka, inner_smul_left (𝕜 := ℂ) (E := HardySpace), hka,
+    HardySpace.inner_reproducingKernel] at h1
+  rw [HardySpace.diskFunction_smul, hka, HardySpace.diskFunction_reproducingKernel _ hw1, ← h1]
+  simp only [map_div₀, map_sub, map_one, map_mul, Complex.conj_conj]
+  ring
 
 /-- A Blaschke factor adds one to the dimension of the model space. -/
 theorem finrank_modelSpace_blaschke_mul {Θ₁ : ℂ → ℂ} (hΘ₁ : IsInner Θ₁) {a : ℂ} (ha : ‖a‖ < 1)
@@ -165,7 +204,7 @@ theorem finrank_modelSpace_blaschke_mul {Θ₁ : ℂ → ℂ} (hΘ₁ : IsInner 
   have haB : a ∈ ball (0 : ℂ) 1 := mem_ball_zero_iff.2 ha
   have hb := isInner_blaschkeFactor ha
   have h' : EqOn Θ (fun z ↦ blaschkeFactor a z * Θ₁ z) (ball 0 1) := fun z hz ↦ by
-    simp only [blaschkeFactor_eq ha, h z hz]
+    simp only [blaschkeFactor_of_norm_lt_one ha, h z hz]
   have hΘ : IsInner Θ := (hb.mul hΘ₁).congr h'
   set T₁ := innerMul hΘ₁ with hT₁
   set ka := HardySpace.reproducingKernel ⟨a, haB⟩ with hka
@@ -179,65 +218,23 @@ theorem finrank_modelSpace_blaschke_mul {Θ₁ : ℂ → ℂ} (hΘ₁ : IsInner 
     intro g
     rw [hT]
     exact (mem_modelSpace_iff hΘ₁).1 hf _
-  have hzero (g : HardySpace) : ⟪innerMul hb g, ka⟫_ℂ = 0 := by
-    rw [← inner_conj_symm (innerMul hb g) ka, hka, HardySpace.inner_reproducingKernel]
-    simp only
-    rw [diskFunction_innerMul hb g haB]
-    simp [blaschkeFactor_eq ha]
+  -- `v = Θ₁ k_a` is the new direction
   set v := T₁ ka with hv
   have hvK : v ∈ modelSpace Θ := by
     rw [mem_modelSpace_iff hΘ]
     intro g
-    rw [hT, hv, LinearIsometry.inner_map_map]
-    exact hzero g
+    rw [hT, hv, LinearIsometry.inner_map_map, ← inner_conj_symm (innerMul hb g) ka, hka,
+      HardySpace.inner_reproducingKernel]
+    simp only
+    rw [diskFunction_innerMul hb g haB]
+    simp [blaschkeFactor_of_norm_lt_one ha]
   have hv0 : v ≠ 0 := by
     rw [hv, Ne, ← norm_eq_zero, LinearIsometry.norm_map, norm_eq_zero]
     exact HardySpace.reproducingKernel_ne_zero _
-  -- the model space of the Blaschke factor is the line through `ka`
-  have hKb (g : HardySpace) (hg : g ∈ modelSpace (blaschkeFactor a)) :
-      g = ((1 - conj a * a) * g.diskFunction a) • ka := by
-    refine eq_of_eqOn_diskFunction fun w hw ↦ ?_
-    have hw1 : ‖w‖ < 1 := mem_ball_zero_iff.1 hw
-    have hne {x y : ℂ} (hx : ‖x‖ < 1) (hy : ‖y‖ < 1) : 1 - x * y ≠ 0 := by
-      refine sub_ne_zero.2 fun hc ↦ ?_
-      have : ‖x * y‖ < 1 := by
-        rw [norm_mul]
-        exact (mul_le_of_le_one_right (norm_nonneg _) hy.le).trans_lt hx
-      rw [← hc, norm_one] at this
-      exact this.false
-    have hac : ‖conj a‖ < 1 := by rwa [Complex.norm_conj]
-    have hwc : ‖conj w‖ < 1 := by rwa [Complex.norm_conj]
-    obtain ⟨k, hk, hr⟩ := exists_isModelKernel hb hw
-    have hkka : (k : HardySpace) = ((1 - conj a * a) / (1 - a * conj w)) • ka := by
-      refine eq_of_eqOn_diskFunction fun z hz ↦ ?_
-      have hz1 : ‖z‖ < 1 := mem_ball_zero_iff.1 hz
-      rw [hk hz, HardySpace.diskFunction_smul, hka,
-        HardySpace.diskFunction_reproducingKernel _ hz1]
-      have h1 := hne ha hwc
-      have h2 := hne hac hz1
-      have h3 := hne hwc hz1
-      have h6 : 1 - conj w * a ≠ 0 := by rwa [mul_comm]
-      simp only [modelKernel, blaschkeFactor_eq ha, map_div₀, map_sub, map_one, map_mul,
-        Complex.conj_conj]
-      field_simp
-      ring
-    have h1 := hr ⟨g, hg⟩
-    change ⟪(k : HardySpace), g⟫_ℂ = g.diskFunction w at h1
-    rw [hkka, inner_smul_left (𝕜 := ℂ) (E := HardySpace), hka,
-      HardySpace.inner_reproducingKernel] at h1
-    rw [HardySpace.diskFunction_smul, hka, HardySpace.diskFunction_reproducingKernel _ hw1, ← h1]
-    simp only [map_div₀, map_sub, map_one, map_mul, Complex.conj_conj]
-    ring
   have hsup : modelSpace Θ = modelSpace Θ₁ ⊔ Submodule.span ℂ {v} := by
     refine le_antisymm (fun f hf ↦ ?_) (sup_le hle ?_)
-    · set g := T₁.toContinuousLinearMap.adjoint f with hg
-      have hp : f - T₁ g ∈ modelSpace Θ₁ := by
-        rw [mem_modelSpace_iff hΘ₁]
-        intro u
-        have h1 : ⟪u, g⟫_ℂ = ⟪T₁ u, f⟫_ℂ := by
-          rw [hg, ContinuousLinearMap.adjoint_inner_right]
-          rfl
-        rw [← hT₁, inner_sub_right, LinearIsometry.inner_map_map, h1, sub_self]
+    · set g := T₁.toContinuousLinearMap.adjoint f
+      have hp : f - T₁ g ∈ modelSpace Θ₁ := sub_innerMul_adjoint_mem hΘ₁ f
       have hgK : g ∈ modelSpace (blaschkeFactor a) := by
         rw [mem_modelSpace_iff hb]
         intro u
@@ -245,7 +242,7 @@ theorem finrank_modelSpace_blaschke_mul {Θ₁ : ℂ → ℂ} (hΘ₁ : IsInner 
         rwa [sub_sub_cancel, hT, LinearIsometry.inner_map_map] at h1
       refine Submodule.mem_sup.2 ⟨_, hp, T₁ g, ?_, sub_add_cancel _ _⟩
       refine Submodule.mem_span_singleton.2 ⟨(1 - conj a * a) * g.diskFunction a, ?_⟩
-      rw [hv, ← map_smul, ← hKb g hgK]
+      rw [hv, ← map_smul, hka, ← eq_smul_reproducingKernel_of_mem ha hgK]
     · rw [Submodule.span_singleton_le_iff_mem]
       exact hvK
   have hinf : modelSpace Θ₁ ⊓ Submodule.span ℂ {v} = ⊥ := by
@@ -310,6 +307,98 @@ private theorem exists_eigenvector {V : Type*} [AddCommGroup V] [Module ℂ V]
   obtain ⟨x, hx⟩ := hμ.exists_hasEigenvector
   exact ⟨μ, x, hx.2, hx.apply_eq_smul⟩
 
+/-- An inner function with trivial model space is a unimodular constant. -/
+private theorem exists_eqOn_const_of_modelSpace_eq_bot (hΘ : IsInner Θ)
+    (hbot : modelSpace Θ = ⊥) : ∃ c : ℂ, ‖c‖ = 1 ∧ EqOn Θ (Function.const ℂ c) (ball 0 1) := by
+  have h0 : (0 : ℂ) ∈ ball (0 : ℂ) 1 := by simp
+  set k0 := HardySpace.reproducingKernel ⟨0, h0⟩ with hk0
+  set g := (innerMul hΘ).toContinuousLinearMap.adjoint k0
+  have hp : k0 - innerMul hΘ g ∈ modelSpace Θ := sub_innerMul_adjoint_mem hΘ k0
+  rw [hbot, Submodule.mem_bot, sub_eq_zero] at hp
+  have hk1 : ‖k0‖ = 1 := by
+    rw [hk0, HardySpace.norm_reproducingKernel]
+    simp
+  have hgn : ‖g‖ = 1 := by rw [← (innerMul hΘ).norm_map, ← hp, hk1]
+  have h1 : 1 = Θ 0 * g.diskFunction 0 := by
+    have h2 : k0.diskFunction 0 = 1 := by
+      rw [hk0, HardySpace.diskFunction_reproducingKernel _ (by simp)]
+      simp
+    rw [← h2, hp, diskFunction_innerMul hΘ g h0]
+  have hg0 : ‖g.diskFunction 0‖ ≤ 1 := by
+    have := g.norm_diskFunction_le (w := 0) (by simp)
+    simpa [hgn] using this
+  have hΘ0 : ‖Θ 0‖ = 1 := by
+    refine le_antisymm (hΘ.norm_le_one 0 h0) ?_
+    calc (1 : ℝ) = ‖Θ 0‖ * ‖g.diskFunction 0‖ := by rw [← norm_mul, ← h1, norm_one]
+      _ ≤ ‖Θ 0‖ := mul_le_of_le_one_right (norm_nonneg _) hg0
+  refine ⟨Θ 0, hΘ0, Complex.eqOn_of_isPreconnected_of_isMaxOn_norm
+    (convex_ball (0 : ℂ) 1).isPreconnected isOpen_ball hΘ.differentiableOn h0 fun z hz ↦ ?_⟩
+  simpa only [mem_ofPred_eq, Function.comp_apply, hΘ0] using hΘ.norm_le_one z hz
+
+/-- A non-zero eigenvector of the backward shift has an eigenvalue `μ` with `|μ| < 1`, and it is a
+multiple of the kernel of `H²` at `conj μ`. -/
+private theorem norm_lt_one_of_backwardShift_eq_smul {F : HardySpace} (hF0 : F ≠ 0) {μ : ℂ}
+    (hSF : backwardShift F = μ • F) :
+    ∃ hμ : ‖μ‖ < 1, F.diskFunction 0 ≠ 0 ∧ F = F.diskFunction 0 •
+      HardySpace.reproducingKernel
+        ⟨conj μ, mem_ball_zero_iff.2 ((Complex.norm_conj μ).trans_lt hμ)⟩ := by
+  have heq (z : ℂ) (hz : z ∈ ball (0 : ℂ) 1) :
+      F.diskFunction z * (1 - μ * z) = F.diskFunction 0 := by
+    have h1 := diskFunction_eq_add_backwardShift F hz
+    rw [hSF, HardySpace.diskFunction_smul] at h1
+    linear_combination h1
+  have hne (hμ1 : ‖μ‖ ≤ 1) (z : ℂ) (hz : z ∈ ball (0 : ℂ) 1) : 1 - μ * z ≠ 0 := by
+    have h := one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (z := μ) (w := conj z)
+      hμ1 (by simpa using hz)
+    rwa [Complex.conj_conj, mul_comm] at h
+  have hF00 (hμ1 : ‖μ‖ ≤ 1) : F.diskFunction 0 ≠ 0 := by
+    intro h0
+    refine hF0 (F.eqOn_diskFunction_zero_iff.1 fun z hz ↦ ?_)
+    have := heq z hz
+    rw [h0] at this
+    exact (mul_eq_zero.1 this).resolve_right (hne hμ1 z hz)
+  have hμ1 : ‖μ‖ < 1 := by
+    have h1 := norm_sq_eq_add_backwardShift F
+    rw [hSF, norm_smul, mul_pow] at h1
+    have hpos : 0 < ‖F‖ ^ 2 := by positivity
+    have h2 : ‖μ‖ ^ 2 ≤ 1 := by
+      refine le_of_mul_le_mul_right ?_ hpos
+      nlinarith [sq_nonneg ‖F.diskFunction 0‖]
+    have h3 : ‖μ‖ ≤ 1 := (sq_le_one_iff₀ (norm_nonneg _)).1 h2
+    refine lt_of_le_of_ne h3 fun h4 ↦ hF00 h3 ?_
+    rw [h4, one_pow, one_mul, right_eq_add] at h1
+    exact norm_eq_zero.1 (pow_eq_zero_iff two_ne_zero |>.1 h1)
+  refine ⟨hμ1, hF00 hμ1.le, eq_of_eqOn_diskFunction fun z hz ↦ ?_⟩
+  rw [HardySpace.diskFunction_smul,
+    HardySpace.diskFunction_reproducingKernel _ (mem_ball_zero_iff.1 hz)]
+  simp only [Complex.conj_conj]
+  rw [← heq z hz, mul_inv_cancel_right₀ (hne hμ1.le z hz)]
+
+/-- An inner function whose model space has finite positive dimension has a zero in the disc. -/
+private theorem exists_zero_of_finiteDimensional (hΘ : IsInner Θ)
+    [FiniteDimensional ℂ (modelSpace Θ)] [Nontrivial (modelSpace Θ)] :
+    ∃ a : ℂ, ‖a‖ < 1 ∧ Θ a = 0 := by
+  set S : modelSpace Θ →ₗ[ℂ] modelSpace Θ := backwardShift.toLinearMap.restrict
+    fun f hf ↦ backwardShift_mem_modelSpace hΘ hf
+  obtain ⟨μ, f, hf0, hfS⟩ : ∃ (μ : ℂ) (f : modelSpace Θ), f ≠ 0 ∧ S f = μ • f :=
+    @exists_eigenvector (modelSpace Θ) (Submodule.addCommGroup _) (modelSpace Θ).module _ _ S
+  have hF0 : (f : HardySpace) ≠ 0 := by simpa using hf0
+  have hSF : backwardShift (f : HardySpace) = μ • (f : HardySpace) := congrArg Subtype.val hfS
+  obtain ⟨hμ, h00, hFka⟩ := norm_lt_one_of_backwardShift_eq_smul hF0 hSF
+  have ha : ‖conj μ‖ < 1 := (Complex.norm_conj μ).trans_lt hμ
+  have haB : conj μ ∈ ball (0 : ℂ) 1 := mem_ball_zero_iff.2 ha
+  set ka := HardySpace.reproducingKernel ⟨conj μ, haB⟩ with hka
+  have hkaK : ka ∈ modelSpace Θ := (Submodule.smul_mem_iff _ h00).1 (hFka ▸ f.property)
+  refine ⟨conj μ, ha, ?_⟩
+  have h0 : (0 : ℂ) ∈ ball (0 : ℂ) 1 := by simp
+  set k0 := HardySpace.reproducingKernel ⟨0, h0⟩ with hk0
+  have h1 := (mem_modelSpace_iff hΘ).1 hkaK k0
+  rw [← inner_conj_symm (innerMul hΘ k0) ka, hka, HardySpace.inner_reproducingKernel,
+    map_eq_zero] at h1
+  simp only at h1
+  rw [diskFunction_innerMul hΘ k0 haB] at h1
+  simpa [hk0, HardySpace.diskFunction_reproducingKernel _ ha] using h1
+
 /-- If the model space has finite dimension, the inner function is a finite Blaschke product. -/
 theorem isFiniteBlaschke_of_finiteDimensional (hΘ : IsInner Θ)
     [FiniteDimensional ℂ (modelSpace Θ)] :
@@ -317,113 +406,21 @@ theorem isFiniteBlaschke_of_finiteDimensional (hΘ : IsInner Θ)
   generalize hn : Module.finrank ℂ (modelSpace Θ) = n
   induction n generalizing Θ with
   | zero =>
-    have h0 : (0 : ℂ) ∈ ball (0 : ℂ) 1 := by simp
-    have hbot : modelSpace Θ = ⊥ := Submodule.finrank_eq_zero.1 hn
-    set k0 := HardySpace.reproducingKernel ⟨0, h0⟩ with hk0
-    set T := innerMul hΘ with hT
-    set g := T.toContinuousLinearMap.adjoint k0 with hg
-    have hp : k0 - T g ∈ modelSpace Θ := by
-      rw [mem_modelSpace_iff hΘ]
-      intro u
-      have h1 : ⟪u, g⟫_ℂ = ⟪T u, k0⟫_ℂ := by
-        rw [hg, ContinuousLinearMap.adjoint_inner_right]
-        rfl
-      rw [← hT, inner_sub_right, LinearIsometry.inner_map_map, h1, sub_self]
-    rw [hbot, Submodule.mem_bot, sub_eq_zero] at hp
-    have hk1 : ‖k0‖ = 1 := by
-      refine (sq_eq_sq₀ (norm_nonneg _) zero_le_one).1 ?_
-      rw [hk0, HardySpace.norm_reproducingKernel_sq]
-      simp
-    have hgn : ‖g‖ = 1 := by rw [← T.norm_map, ← hp, hk1]
-    have h1 : 1 = Θ 0 * g.diskFunction 0 := by
-      have h2 : k0.diskFunction 0 = 1 := by
-        rw [hk0, HardySpace.diskFunction_reproducingKernel _ (by simp)]
-        simp
-      rw [← h2, hp, hT, diskFunction_innerMul hΘ g h0]
-    have hg0 : ‖g.diskFunction 0‖ ≤ 1 := by
-      have := g.norm_diskFunction_le (w := 0) (by simp)
-      simpa [hgn] using this
-    have hΘ0 : ‖Θ 0‖ = 1 := by
-      refine le_antisymm (hΘ.norm_le_one 0 h0) ?_
-      calc (1 : ℝ) = ‖Θ 0‖ * ‖g.diskFunction 0‖ := by rw [← norm_mul, ← h1, norm_one]
-        _ ≤ ‖Θ 0‖ := mul_le_of_le_one_right (norm_nonneg _) hg0
-    have hconst : EqOn Θ (Function.const ℂ (Θ 0)) (ball 0 1) := by
-      refine Complex.eqOn_of_isPreconnected_of_isMaxOn_norm
-        (convex_ball (0 : ℂ) 1).isPreconnected isOpen_ball hΘ.differentiableOn h0 fun z hz ↦ ?_
-      simpa only [mem_ofPred_eq, Function.comp_apply, hΘ0] using hΘ.norm_le_one z hz
-    refine ⟨Θ 0, Fin.elim0, hΘ0, fun i ↦ i.elim0, fun z hz ↦ ?_⟩
-    simpa using hconst hz
+    obtain ⟨c, hc, he⟩ :=
+      exists_eqOn_const_of_modelSpace_eq_bot hΘ (Submodule.finrank_eq_zero.1 hn)
+    exact ⟨c, Fin.elim0, hc, fun i ↦ i.elim0, fun z hz ↦ by simpa using he hz⟩
   | succ n ih =>
     have : Nontrivial (modelSpace Θ) :=
       Module.nontrivial_of_finrank_pos (R := ℂ) (by omega)
-    set S : modelSpace Θ →ₗ[ℂ] modelSpace Θ := backwardShift.toLinearMap.restrict
-      fun f hf ↦ backwardShift_mem_modelSpace hΘ hf
-    obtain ⟨μ, f, hf0, hfS⟩ : ∃ (μ : ℂ) (f : modelSpace Θ), f ≠ 0 ∧ S f = μ • f :=
-      @exists_eigenvector (modelSpace Θ) (Submodule.addCommGroup _) (modelSpace Θ).module _ _ S
-    set F : HardySpace := (f : HardySpace) with hF
-    have hF0 : F ≠ 0 := by simpa [hF] using hf0
-    have hSF : backwardShift F = μ • F := by
-      have := congrArg Subtype.val hfS
-      exact this
-    have heq (z : ℂ) (hz : z ∈ ball (0 : ℂ) 1) :
-        F.diskFunction z * (1 - μ * z) = F.diskFunction 0 := by
-      have h1 := diskFunction_eq_add_backwardShift F hz
-      rw [hSF, HardySpace.diskFunction_smul] at h1
-      linear_combination h1
-    have hne (hμ1 : ‖μ‖ ≤ 1) (z : ℂ) (hz : z ∈ ball (0 : ℂ) 1) : 1 - μ * z ≠ 0 := by
-      refine sub_ne_zero.2 fun hc ↦ ?_
-      have : ‖μ * z‖ < 1 := by
-        rw [norm_mul]
-        exact (mul_le_of_le_one_left (norm_nonneg _) hμ1).trans_lt (mem_ball_zero_iff.1 hz)
-      rw [← hc, norm_one] at this
-      exact this.false
-    have hF00 (hμ1 : ‖μ‖ ≤ 1) : F.diskFunction 0 ≠ 0 := by
-      intro h0
-      refine hF0 (F.eqOn_diskFunction_zero_iff.1 fun z hz ↦ ?_)
-      have := heq z hz
-      rw [h0] at this
-      exact (mul_eq_zero.1 this).resolve_right (hne hμ1 z hz)
-    have hμ1 : ‖μ‖ < 1 := by
-      have h1 := norm_sq_eq_add_backwardShift F
-      rw [hSF, norm_smul, mul_pow] at h1
-      have hpos : 0 < ‖F‖ ^ 2 := by positivity
-      have h2 : ‖μ‖ ^ 2 ≤ 1 := by
-        refine le_of_mul_le_mul_right ?_ hpos
-        nlinarith [sq_nonneg ‖F.diskFunction 0‖]
-      have h3 : ‖μ‖ ≤ 1 := (sq_le_one_iff₀ (norm_nonneg _)).1 h2
-      refine lt_of_le_of_ne h3 fun h4 ↦ hF00 h3 ?_
-      rw [h4, one_pow, one_mul, right_eq_add] at h1
-      exact norm_eq_zero.1 (pow_eq_zero_iff two_ne_zero |>.1 h1)
-    set a : ℂ := conj μ with ha
-    have ha1 : ‖a‖ < 1 := by rwa [ha, Complex.norm_conj]
-    have haB : a ∈ ball (0 : ℂ) 1 := mem_ball_zero_iff.2 ha1
-    set ka := HardySpace.reproducingKernel ⟨a, haB⟩ with hka
-    have hFka : F = F.diskFunction 0 • ka := by
-      refine eq_of_eqOn_diskFunction fun z hz ↦ ?_
-      rw [HardySpace.diskFunction_smul, hka,
-        HardySpace.diskFunction_reproducingKernel _ (mem_ball_zero_iff.1 hz)]
-      simp only [ha, Complex.conj_conj]
-      rw [← heq z hz, mul_inv_cancel_right₀ (hne hμ1.le z hz)]
-    have hkaK : ka ∈ modelSpace Θ := by
-      have h1 : F.diskFunction 0 • ka ∈ modelSpace Θ := hFka ▸ f.property
-      exact (Submodule.smul_mem_iff _ (hF00 hμ1.le)).1 h1
-    have hΘa : Θ a = 0 := by
-      have h0 : (0 : ℂ) ∈ ball (0 : ℂ) 1 := by simp
-      set k0 := HardySpace.reproducingKernel ⟨0, h0⟩ with hk0
-      have h1 := (mem_modelSpace_iff hΘ).1 hkaK k0
-      rw [← inner_conj_symm (innerMul hΘ k0) ka, hka, HardySpace.inner_reproducingKernel,
-        map_eq_zero] at h1
-      simp only at h1
-      rw [diskFunction_innerMul hΘ k0 haB] at h1
-      simpa [hk0, HardySpace.diskFunction_reproducingKernel _ ha1] using h1
-    obtain ⟨Θ₁, hΘ₁, he⟩ := hΘ.exists_eq_blaschke_mul ha1 hΘa
-    obtain ⟨hiff, hadd⟩ := finrank_modelSpace_blaschke_mul hΘ₁ ha1 he
+    obtain ⟨a, ha, hΘa⟩ := exists_zero_of_finiteDimensional hΘ
+    obtain ⟨Θ₁, hΘ₁, he⟩ := hΘ.exists_eq_blaschke_mul ha hΘa
+    obtain ⟨hiff, hadd⟩ := finrank_modelSpace_blaschke_mul hΘ₁ ha he
     have hfin : FiniteDimensional ℂ (modelSpace Θ₁) := hiff.1 inferInstance
     have hrank : Module.finrank ℂ (modelSpace Θ₁) = n := by
       have := hadd hfin
       omega
     obtain ⟨c, b, hc, hb, hbe⟩ := ih hΘ₁ hrank
-    refine ⟨c, Fin.cons a b, hc, Fin.cases (by simpa using ha1) (by simpa using hb),
+    refine ⟨c, Fin.cons a b, hc, Fin.cases (by simpa using ha) (by simpa using hb),
       fun z hz ↦ ?_⟩
     rw [he z hz, hbe hz]
     simp only [Fin.prod_univ_succ, Fin.cons_zero, Fin.cons_succ]

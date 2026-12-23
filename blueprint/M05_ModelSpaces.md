@@ -32,3 +32,11 @@ Hence `dim K_Θ = dim K_{Θ₁} + 1` (finite if one of them is).
 *Onto*: `Θ` is the Frostman shift of `Θ_a` with the point `-a`. Let `V` be the transform `K_{Θ_a} → K_Θ`. `1 + conj a Θ_a = (1-|a|²)/(1-conj a Θ)`, so `UV = 1` and `VU = 1`. (The second Frostman shift is equal to `Θ` only in `D`: use `modelSpace_congr`.)
 **`modelKernel_frostmanShift`.** `1 - conj(Θ_a(w))Θ_a(z) = (1-|a|²)(1-conj(Θ(w))Θ(z))/((1-a conj(Θ(w)))(1-conj a Θ(z)))`. The paper has `1 - conj a Θ(λ)` in the constant `c_{a,λ}`: a conjugate is missing.
 **`isFiniteBlaschke_frostmanShift_iff`.** Both conditions are "`dim K = n`" (previous module), and `U` preserves the dimension.
+
+## Implementation notes
+* `exists_div_one_sub_mul`: no series `Σ conj(a)^nT^nf`. The quotient `g = f/(1-conj a Θ)` is in `H²` by `exists_mul_bounded` (now `exists_div_one_sub_conj_mul`, for every `h ∈ H²`), and `g = f + conj a Θg` (`eq_add_smul_innerMul`) is an orthogonal decomposition.
+* `exists_crofoot`: the orthogonality of `Uf` to `Θ_aH²` follows from the same identity, without series. For surjectivity only `UV = 1` is used.
+* `finrank_modelSpace_blaschke_mul`: the sum `K_Θ = K_{Θ₁} + ℂΘ₁k_a` is obtained from `f - Θ₁Θ₁*f ∈ K_{Θ₁}` (`sub_innerMul_adjoint_mem`); `K_{b_a} = ℂk_a` is `eq_smul_reproducingKernel_of_mem`.
+* `isFiniteBlaschke_of_finiteDimensional`: `|μ| < 1` follows from `‖f‖² = |f(0)|² + ‖S*f‖²`, without the growth estimate (`norm_lt_one_of_backwardShift_eq_smul`). The two cases are `exists_eqOn_const_of_modelSpace_eq_bot` and `exists_zero_of_finiteDimensional`.
+* New public lemmas in `Inner`: `one_sub_norm_le_norm_one_sub_conj_mul`, `one_sub_norm_sq_moebius_le`, `exists_div_one_sub_conj_mul`.
+* NOTEBOOK: the paper prints `1 - conj a Θ(λ)` in the constant `c_{a,λ}`; a conjugate is missing (`modelKernel_frostmanShift`).

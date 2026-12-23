@@ -17,3 +17,6 @@ On the support of `σ`, `θ = 1`, `Θ_a = ζ` and `Θ = (ζ+a)/(1+conj a ζ)`, s
 **`finiteBlaschke_dirac`.** `|f(0)| ≤ ‖f‖` (`norm_diskFunction_le` at `0`). Kernels: `k_w(0) = 1-conj(Θ(w))Θ(0)`, `|k_w(0)| ≥ 1-|Θ(0)| > 0` (`|Θ(0)| = ∏|a_i| < 1`), and `‖k_w‖² = (1-|Θ(w)|²)/(1-|w|²)` is bounded in `D`: for a product, `1-|Π b_i|² ≤ Σ(1-|b_i|²)`, and `(1-|b_{a}(w)|²)/(1-|w|²) = (1-|a|²)/|1-conj a w|² ≤ (1+|a|)/(1-|a|)`. Last part: `f ↦ f(0)` is a linear functional on a space of dimension `n ≥ 2`.
 **`reverse_of_degree_one`.** `dim K_Θ = 1`, `K_Θ = ℂk` for any kernel `k = k_w ≠ 0` (`‖k_w‖² > 0`). `f = ck`: `C‖f‖ = |c|C‖k‖ ≤ |c|N(k) = N(f)`.
 So the sentence of the abstract "the analogue never holds in any model space" needs `dim K_Θ ≥ 2`.
+
+## Implementation notes (`Model/FiniteBlaschke.lean`)
+* The bound of `(1-|b_a(w)|²)/(1-|w|²)` used is `(1-|a|²)/(1-|a|)²` (`one_sub_norm_sq_moebius_le`, in `Model/Inner`), equal to `(1+|a|)/(1-|a|)`.

@@ -11,6 +11,15 @@ public import TauCeti.Analysis.Complex.Conformal.BlaschkeProduct
 /-!
 # The Frostman shift and the Crofoot transform
 
+For an inner function `Θ` and `|a| < 1`, the Frostman shift `Θ_a = (Θ - a) / (1 - conj a Θ)` is
+inner, and the Crofoot transform `f ↦ √(1 - |a|²) f / (1 - conj a Θ)` is a unitary map from `K_Θ`
+onto `K_{Θ_a}` (Section 3 of Hartmann, Massaneda, Nicolau and Ortega-Cerdà, MR3240999). The
+transform of the reproducing kernels is computed, and `Θ_a` is a Blaschke product of degree `n`
+exactly when `Θ` is.
+
+The transform is an isometry into `K_{Θ_a}` by `exists_div_one_sub_mul`; it is surjective because
+the transform for `Θ_a` and the point `-a` is a right inverse.
+
 ## Implementation notes
 
 * NOTEBOOK: the paper prints `1 - conj a * Θ w` in the constant `c_{a,w}`; a conjugate is
@@ -31,65 +40,32 @@ variable {Θ : ℂ → ℂ} {a : ℂ}
 /-- The Frostman shift `Θ_a = (Θ - a) / (1 - conj a Θ)`. -/
 def frostmanShift (a : ℂ) (Θ : ℂ → ℂ) (z : ℂ) : ℂ := (Θ z - a) / (1 - conj a * Θ z)
 
-private theorem one_sub_mul_ne_zero {x y : ℂ} (hx : ‖x‖ < 1) (hy : ‖y‖ ≤ 1) :
-    1 - x * y ≠ 0 := by
-  refine sub_ne_zero.2 fun hc ↦ ?_
-  have : ‖x * y‖ < 1 := by
-    rw [norm_mul]
-    exact (mul_le_of_le_one_right (norm_nonneg _) hy).trans_lt hx
-  rw [← hc, norm_one] at this
-  exact this.false
-
 private theorem frostmanShift_eq_blaschkeFactor (ha : ‖a‖ < 1) (Θ : ℂ → ℂ) (z : ℂ) :
     ReverseCarleson.frostmanShift a Θ z = blaschkeFactor a (Θ z) :=
   (blaschkeFactor_of_norm_lt_one ha (Θ z)).symm
 
 /-- The Frostman shift of an inner function is an inner function. -/
 theorem IsInner.frostmanShift (hΘ : IsInner Θ) (ha : ‖a‖ < 1) : IsInner (frostmanShift a Θ) := by
-  have hac : ‖conj a‖ < 1 := by rwa [Complex.norm_conj]
   refine ⟨?_, fun z hz ↦ ?_, ?_⟩
   · exact (hΘ.differentiableOn.sub_const a).div
       ((differentiableOn_const 1).sub (hΘ.differentiableOn.const_mul _))
-      fun z hz ↦ one_sub_mul_ne_zero hac (hΘ.norm_le_one z hz)
+      fun z hz ↦ one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (hΘ.norm_le_one z hz) ha
   · rw [frostmanShift_eq_blaschkeFactor ha]
     exact norm_blaschkeFactor_le_one ha.le (hΘ.norm_le_one z hz)
   · filter_upwards [hΘ.tendsto_norm] with t ht
     set w : ℝ → ℂ := fun r ↦ Θ (r * AddCircle.toCircle t)
-    have hid (ζ : ℂ) : Complex.normSq (1 - conj a * ζ) - Complex.normSq (ζ - a) =
-        (1 - Complex.normSq a) * (1 - Complex.normSq ζ) := by
-      simp only [Complex.normSq_apply, Complex.sub_re, Complex.sub_im, Complex.mul_re,
-        Complex.mul_im, Complex.conj_re, Complex.conj_im, Complex.one_re, Complex.one_im]
-      ring
     have hmem : ∀ᶠ r : ℝ in 𝓝[<] 1, ‖w r‖ ≤ 1 := by
       filter_upwards [Ioo_mem_nhdsLT (show (0 : ℝ) < 1 by norm_num)] with r hr
       exact hΘ.norm_le_one _ (by simpa [abs_of_pos hr.1] using hr.2)
     have hsq : Tendsto (fun r ↦ 1 - ‖blaschkeFactor a (w r)‖ ^ 2) (𝓝[<] 1) (𝓝 0) := by
-      have hlim : Tendsto (fun r ↦ (1 - ‖w r‖ ^ 2) / (1 - ‖a‖) ^ 2) (𝓝[<] 1) (𝓝 0) := by
-        have := ((tendsto_const_nhds (x := (1 : ℝ))).sub (ht.pow 2)).div_const ((1 - ‖a‖) ^ 2)
-        simpa using this
-      have ha1 : 0 < 1 - ‖a‖ := sub_pos.2 ha
-      have key : ∀ᶠ r : ℝ in 𝓝[<] 1, 0 ≤ 1 - ‖blaschkeFactor a (w r)‖ ^ 2 ∧
-          1 - ‖blaschkeFactor a (w r)‖ ^ 2 ≤ (1 - ‖w r‖ ^ 2) / (1 - ‖a‖) ^ 2 := by
-        filter_upwards [hmem] with r hr
-        have h1 := norm_blaschkeFactor_le_one ha.le hr
-        refine ⟨sub_nonneg.2 (pow_le_one₀ (norm_nonneg _) h1), ?_⟩
-        have hne := one_sub_mul_ne_zero hac hr
-        have hd : 1 - ‖a‖ ≤ ‖1 - conj a * w r‖ := by
-          refine le_trans ?_ (norm_sub_norm_le _ _)
-          rw [norm_one, norm_mul, Complex.norm_conj]
-          exact sub_le_sub_left (mul_le_of_le_one_right (norm_nonneg _) hr) _
-        have hd0 : 0 < ‖1 - conj a * w r‖ := norm_pos_iff.2 hne
-        have he : 1 - ‖blaschkeFactor a (w r)‖ ^ 2 =
-            (1 - ‖a‖ ^ 2) * (1 - ‖w r‖ ^ 2) / ‖1 - conj a * w r‖ ^ 2 := by
-          have h2 := hid (w r)
-          simp only [Complex.normSq_eq_norm_sq] at h2
-          rw [blaschkeFactor_of_norm_lt_one ha, norm_div, div_pow, ← h2, sub_div,
-            div_self (pow_ne_zero 2 hd0.ne')]
-        have hw0 : 0 ≤ 1 - ‖w r‖ ^ 2 := sub_nonneg.2 (pow_le_one₀ (norm_nonneg _) hr)
-        rw [he]
-        refine div_le_div₀ hw0 ?_ (pow_pos ha1 2) (pow_le_pow_left₀ ha1.le hd 2)
-        exact mul_le_of_le_one_left hw0 (sub_le_self _ (sq_nonneg _))
-      exact squeeze_zero' (key.mono fun _ h ↦ h.1) (key.mono fun _ h ↦ h.2) hlim
+      have hlim : Tendsto (fun r ↦ (1 - ‖a‖ ^ 2) / (1 - ‖a‖) ^ 2 * (1 - ‖w r‖ ^ 2)) (𝓝[<] 1)
+          (𝓝 0) := by
+        simpa using ((tendsto_const_nhds (x := (1 : ℝ))).sub (ht.pow 2)).const_mul
+          ((1 - ‖a‖ ^ 2) / (1 - ‖a‖) ^ 2)
+      refine squeeze_zero' (hmem.mono fun r hr ↦ ?_) (hmem.mono fun r hr ↦ ?_) hlim
+      · exact sub_nonneg.2 (pow_le_one₀ (norm_nonneg _) (norm_blaschkeFactor_le_one ha.le hr))
+      · rw [blaschkeFactor_of_norm_lt_one ha]
+        exact one_sub_norm_sq_moebius_le ha hr
     have h1 := ((tendsto_const_nhds (x := (1 : ℝ))).sub hsq).sqrt
     rw [sub_zero, Real.sqrt_one] at h1
     refine h1.congr fun r ↦ ?_
@@ -108,9 +84,6 @@ private theorem exists_crofoot_isometry (hΘ : IsInner Θ) (ha : ‖a‖ < 1) :
       EqOn (U f : HardySpace).diskFunction
         (fun z ↦ (√(1 - ‖a‖ ^ 2) : ℂ) / (1 - conj a * Θ z) * (f : HardySpace).diskFunction z)
         (ball 0 1) := by
-  have hac : ‖conj a‖ < 1 := by rwa [Complex.norm_conj]
-  have hne (z : ℂ) (hz : z ∈ ball (0 : ℂ) 1) : 1 - conj a * Θ z ≠ 0 :=
-    one_sub_mul_ne_zero hac (hΘ.norm_le_one z hz)
   have hΘa := hΘ.frostmanShift ha
   have h0 : 0 ≤ 1 - ‖a‖ ^ 2 := sub_nonneg.2 (pow_le_one₀ (norm_nonneg _) ha.le)
   choose g hg hgn using fun f : modelSpace Θ ↦ exists_div_one_sub_mul hΘ ha f.property
@@ -122,18 +95,7 @@ private theorem exists_crofoot_isometry (hΘ : IsInner Θ) (ha : ‖a‖ < 1) :
     ring
   have hmem (f : modelSpace Θ) : c • g f ∈ modelSpace (ReverseCarleson.frostmanShift a Θ) := by
     refine Submodule.smul_mem _ _ ((mem_modelSpace_iff hΘa).2 fun h ↦ ?_)
-    have hb : ∀ z ∈ ball (0 : ℂ) 1, 1 - ‖a‖ ≤ ‖1 - conj a * Θ z‖ := by
-      intro z hz
-      refine le_trans ?_ (norm_sub_norm_le _ _)
-      rw [norm_one, norm_mul, Complex.norm_conj]
-      exact sub_le_sub_left (mul_le_of_le_one_right (norm_nonneg _) (hΘ.norm_le_one z hz)) _
-    have ha' : 0 < 1 - ‖a‖ := sub_pos.2 ha
-    obtain ⟨h', hh', -⟩ := exists_mul_bounded (G := fun z ↦ (1 - conj a * Θ z)⁻¹)
-      (M := (1 - ‖a‖)⁻¹)
-      (((differentiableOn_const 1).sub (hΘ.differentiableOn.const_mul _)).inv hne)
-      (fun z hz ↦ by
-        rw [norm_inv]
-        exact inv_anti₀ ha' (hb z hz)) h
+    obtain ⟨h', hh'⟩ := exists_div_one_sub_conj_mul hΘ ha h
     have he : innerMul hΘa h = innerMul hΘ h' + (-a) • h' := by
       refine eq_of_eqOn_diskFunction fun z hz ↦ ?_
       have hz' : ‖z‖ < 1 := mem_ball_zero_iff.1 hz
@@ -173,24 +135,26 @@ theorem exists_crofoot (hΘ : IsInner Θ) (ha : ‖a‖ < 1) :
       EqOn (U f : HardySpace).diskFunction
         (fun z ↦ (√(1 - ‖a‖ ^ 2) : ℂ) / (1 - conj a * Θ z) * (f : HardySpace).diskFunction z)
         (ball 0 1) := by
-  have hac : ‖conj a‖ < 1 := by rwa [Complex.norm_conj]
   have ha' : ‖-a‖ < 1 := by rwa [norm_neg]
+  have hne (z : ℂ) (hz : z ∈ ball (0 : ℂ) 1) : 1 - conj a * Θ z ≠ 0 :=
+    one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (hΘ.norm_le_one z hz) ha
   obtain ⟨U, hU⟩ := exists_crofoot_isometry hΘ ha
   obtain ⟨V, hV⟩ := exists_crofoot_isometry (hΘ.frostmanShift ha) ha'
   -- the second Frostman shift is `Θ` in the disc
   have hkey (z : ℂ) (hz : z ∈ ball (0 : ℂ) 1) :
       (1 - conj (-a) * ReverseCarleson.frostmanShift a Θ z) * (1 - conj a * Θ z) =
         1 - conj a * a := by
-    have hne := one_sub_mul_ne_zero hac (hΘ.norm_le_one z hz)
+    have hne := hne z hz
     simp only [ReverseCarleson.frostmanShift, map_neg]
     generalize Θ z = x at hne ⊢
     field_simp
     ring
-  have haa : 1 - conj a * a ≠ 0 := one_sub_mul_ne_zero hac ha.le
+  have haa : 1 - conj a * a ≠ 0 :=
+    one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one ha.le ha
   have hback : EqOn (ReverseCarleson.frostmanShift (-a) (ReverseCarleson.frostmanShift a Θ)) Θ
       (ball 0 1) := by
     intro z hz
-    have hne := one_sub_mul_ne_zero hac (hΘ.norm_le_one z hz)
+    have hne := hne z hz
     have h1 := hkey z hz
     have h2 : 1 - conj (-a) * ReverseCarleson.frostmanShift a Θ z ≠ 0 :=
       left_ne_zero_of_mul (h1.trans_ne haa)
@@ -206,7 +170,7 @@ theorem exists_crofoot (hΘ : IsInner Θ) (ha : ‖a‖ < 1) :
       rw [← modelSpace_congr hback]
       exact (V y).property
     refine ⟨⟨_, hmem⟩, Subtype.ext (eq_of_eqOn_diskFunction fun z hz ↦ ?_)⟩
-    have hne := one_sub_mul_ne_zero hac (hΘ.norm_le_one z hz)
+    have hne := hne z hz
     have h1 := hkey z hz
     have h2 : 1 - conj (-a) * ReverseCarleson.frostmanShift a Θ z ≠ 0 :=
       left_ne_zero_of_mul (h1.trans_ne haa)
@@ -227,10 +191,11 @@ theorem modelKernel_frostmanShift (hΘ : IsInner Θ) (ha : ‖a‖ < 1) {w z : �
     modelKernel (frostmanShift a Θ) w z =
       (√(1 - ‖a‖ ^ 2) : ℂ) / (1 - conj a * Θ z) *
         ((√(1 - ‖a‖ ^ 2) : ℂ) / (1 - a * conj (Θ w)) * modelKernel Θ w z) := by
-  have hac : ‖conj a‖ < 1 := by rwa [Complex.norm_conj]
-  have h1 : 1 - conj a * Θ z ≠ 0 := one_sub_mul_ne_zero hac (hΘ.norm_le_one z hz)
-  have h2 : 1 - a * conj (Θ w) ≠ 0 :=
-    one_sub_mul_ne_zero ha (by rw [Complex.norm_conj]; exact hΘ.norm_le_one w hw)
+  have h1 : 1 - conj a * Θ z ≠ 0 :=
+    one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (hΘ.norm_le_one z hz) ha
+  have h2 : 1 - a * conj (Θ w) ≠ 0 := by
+    have h := one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (hΘ.norm_le_one w hw) ha
+    simpa using (map_ne_zero (starRingEnd ℂ)).2 h
   have key : 1 - conj (ReverseCarleson.frostmanShift a Θ w) *
       ReverseCarleson.frostmanShift a Θ z = (1 - conj a * a) *
         (1 - conj (Θ w) * Θ z) / ((1 - a * conj (Θ w)) * (1 - conj a * Θ z)) := by

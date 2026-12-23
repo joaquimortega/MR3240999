@@ -11,8 +11,14 @@ public import AnalysisToolkit.PaleyWiener.Lattice
 /-!
 # The perturbed integers are a minimal sampling sequence
 
-The case of the Kadets–Ingham theorem that the example needs, by perturbation of the orthonormal
-basis of exponentials: `e^{π/8} - 1 < 1`.
+The points `pwPointZero n` (the points `n ± 1/8` of the example, with `0` added) form a complete
+interpolating sequence for the Paley–Wiener space `PW_π`; in particular they are sampling, and they
+stop being sampling when any one of them is removed. This is the case of the Kadets–Ingham theorem
+used in the Remark of Section 2 of Hartmann, Massaneda, Nicolau and Ortega-Cerdà, *Reverse Carleson
+measures in Hardy spaces* (MR3240999).
+
+It is proved by perturbing the orthonormal basis of exponentials: the sampling operator differs
+from the unitary one by an operator of norm at most `e^{π/8} - 1 < 1`.
 
 ## Implementation notes
 
@@ -29,16 +35,34 @@ public noncomputable section
 
 namespace ReverseCarleson
 
+/-- The points of the example are within `1/8` of the integers. -/
+theorem abs_pwPoint_sub_le (n : ℤ) : |pwPoint n - n| ≤ 1 / 8 := by
+  unfold pwPoint
+  split_ifs
+  · rw [add_sub_cancel_left, abs_of_nonneg (by norm_num)]
+  · rw [show (n : ℝ) - 1 / 8 - n = -(1 / 8) by ring, abs_neg, abs_of_nonneg (by norm_num)]
+
+private theorem enorm_sq_eq_ofReal (z : ℂ) : ‖z‖ₑ ^ 2 = ENNReal.ofReal (‖z‖ ^ 2) := by
+  rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
+
+/-- For `f` in `L²` of the real line, `lineNormSq f` is the integral of `|f|²`. -/
+theorem lineNormSq_eq_ofReal_integral {f : ℂ → ℂ} (hf : MemLp (fun x : ℝ ↦ f x) 2) :
+    lineNormSq f = ENNReal.ofReal (∫ x : ℝ, ‖f x‖ ^ 2) := by
+  have hint : Integrable (fun x : ℝ ↦ ‖f x‖ ^ 2) :=
+    (memLp_two_iff_integrable_sq_norm hf.aestronglyMeasurable).1 hf
+  unfold lineNormSq
+  simp_rw [enorm_sq_eq_ofReal]
+  rw [← ofReal_integral_eq_lintegral_ofReal hint (.of_forall fun _ ↦ sq_nonneg _)]
+
 /-- The sequence of the example with the point `0` added. -/
 def pwPointZero (n : ℤ) : ℝ := if n = 0 then 0 else pwPoint n
 
 /-- The points of `S ∪ {0}` are within `1/8` of the integers. -/
 private theorem abs_pwPointZero_sub_le (n : ℤ) : |pwPointZero n - n| ≤ 1 / 8 := by
-  unfold pwPointZero pwPoint
-  split_ifs with h h'
+  unfold pwPointZero
+  split_ifs with h
   · simp [h]
-  · rw [add_sub_cancel_left, abs_of_nonneg (by norm_num)]
-  · rw [show (n : ℝ) - 1 / 8 - n = -(1 / 8) by ring, abs_neg, abs_of_nonneg (by norm_num)]
+  · exact abs_pwPoint_sub_le n
 
 /-- The constant of the perturbation. -/
 private def kappa : ℝ := Real.exp (π / 8) - 1
@@ -75,6 +99,10 @@ private theorem memLp_pow_mul (φ : Dens) (k : ℕ) :
   gcongr
   exact abs_le.2 ⟨hs.1.le, hs.2⟩
 
+private theorem intervalIntegrable_dens (φ : Dens) : IntervalIntegrable φ volume (-π) π := by
+  rw [intervalIntegrable_iff_integrableOn_Ioc_of_le (neg_le_self Real.pi_pos.le)]
+  exact (Lp.memLp φ).integrable one_le_two
+
 /-- The density multiplied `k` times by `is`. -/
 private def mulPow (k : ℕ) (φ : Dens) : Dens := (memLp_pow_mul φ k).toLp _
 
@@ -105,9 +133,6 @@ private theorem hasSum_paleyWienerFunction_add (φ : Dens) (x δ : ℝ) :
     ring
   simp_rw [hterm]
   rw [paleyWienerFunction_def]
-  have hφ : IntervalIntegrable φ volume (-π) π := by
-    rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hπ]
-    exact (Lp.memLp φ).integrable one_le_two
   refine intervalIntegral.hasSum_integral_of_dominated_convergence
     (fun k s ↦ ‖φ s‖ * ((π * |δ|) ^ k / k.factorial)) (fun k ↦ ?_) (fun k ↦ ?_) ?_ ?_ ?_
   · rw [uIoc_of_le hπ]
@@ -127,7 +152,7 @@ private theorem hasSum_paleyWienerFunction_add (φ : Dens) (x δ : ℝ) :
     exact abs_le.2 ⟨hs.1.le, hs.2⟩
   · exact .of_forall fun s _ ↦ (Real.summable_pow_div_factorial _).mul_left _
   · simp_rw [tsum_mul_left]
-    exact hφ.norm.mul_const _
+    exact (intervalIntegrable_dens φ).norm.mul_const _
   · refine .of_forall fun s _ ↦ ?_
     have h : HasSum (fun k : ℕ ↦ (Complex.I * s * δ) ^ k / k.factorial)
         (Complex.exp (Complex.I * s * δ)) := by
@@ -227,12 +252,10 @@ private theorem exists_samplingEquiv :
   have hmem (φ : Dens) :
       Memℓp (fun n ↦ cst * paleyWienerFunction π φ (pwPointZero n) - U φ n) 2 :=
     memℓp_gen' (hsum φ)
-  have hint (φ : Dens) : IntervalIntegrable φ volume (-π) π := by
-    rw [intervalIntegrable_iff_integrableOn_Ioc_of_le (neg_le_self Real.pi_pos.le)]
-    exact (Lp.memLp φ).integrable one_le_two
   have hadd (φ ψ : Dens) : paleyWienerFunction π (φ + ψ : Dens)
       = paleyWienerFunction π φ + paleyWienerFunction π ψ := by
-    rw [← paleyWienerFunction_add (hint φ) (hint ψ)]
+    rw [← paleyWienerFunction_add (intervalIntegrable_dens φ)
+      (intervalIntegrable_dens ψ)]
     exact paleyWienerFunction_congr_ae_restrict Real.pi_pos.le (Lp.coeFn_add _ _)
   have hsmul (a : ℂ) (φ : Dens) : paleyWienerFunction π (a • φ : Dens)
       = a • paleyWienerFunction π φ := by
@@ -290,14 +313,7 @@ private theorem exists_samplingEquiv :
 /-- The square of the norm of a Paley–Wiener transform. -/
 private theorem lineNormSq_paleyWienerFunction (φ : Dens) :
     lineNormSq (paleyWienerFunction π φ) = ENNReal.ofReal (2 * π * ‖φ‖ ^ 2) := by
-  have hL := memLp_paleyWienerFunction Real.pi_pos.le (Lp.memLp φ)
-  have hint : Integrable (fun x : ℝ ↦ ‖paleyWienerFunction π φ x‖ ^ 2) :=
-    (memLp_two_iff_integrable_sq_norm hL.aestronglyMeasurable).1 hL
-  have he (z : ℂ) : ‖z‖ₑ ^ 2 = ENNReal.ofReal (‖z‖ ^ 2) := by
-    rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-  unfold lineNormSq
-  simp_rw [he]
-  rw [← ofReal_integral_eq_lintegral_ofReal hint (.of_forall fun _ ↦ sq_nonneg _),
+  rw [lineNormSq_eq_ofReal_integral (memLp_paleyWienerFunction Real.pi_pos.le (Lp.memLp φ)),
     integral_norm_paleyWienerFunction_sq Real.pi_pos.le (Lp.memLp φ),
     intervalIntegral.integral_of_le (neg_le_self Real.pi_pos.le), Lp.integral_norm_sq_eq_norm_sq]
 
@@ -347,11 +363,9 @@ theorem isSamplingPW_pwPointZero : IsSamplingPW pwPointZero := by
       (2 * π * ‖A φ‖ ^ 2) := by
     refine (hs.mul_left (2 * π)).congr_fun fun n ↦ ?_
     rw [hA, norm_mul, mul_pow, norm_cst_sq, mul_inv_cancel_left₀ Real.two_pi_pos.ne']
-  have he (z : ℂ) : ‖z‖ₑ ^ 2 = ENNReal.ofReal (‖z‖ ^ 2) := by
-    rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
   have ht : ∑' n, ‖paleyWienerFunction π φ (pwPointZero n)‖ₑ ^ 2
       = ENNReal.ofReal (2 * π * ‖A φ‖ ^ 2) := by
-    simp_rw [he]
+    simp_rw [enorm_sq_eq_ofReal]
     rw [← ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ sq_nonneg _) hs'.summable, hs'.tsum_eq]
   rw [ht, lineNormSq_paleyWienerFunction, ← ENNReal.ofReal_mul (sq_nonneg _),
     ← ENNReal.ofReal_mul (sq_nonneg _)]

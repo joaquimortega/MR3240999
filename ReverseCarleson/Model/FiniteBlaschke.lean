@@ -12,7 +12,11 @@ public import TauCeti.Analysis.Complex.Conformal.BlaschkeProduct
 # Finite Blaschke products and the measure `δ₀`
 
 If `Θ` is a finite Blaschke product of degree at least two, the reproducing kernel thesis fails for
-the measure `δ₀`. In degree one it holds for every measure.
+the measure `δ₀`; in degree one it holds for every measure (end of Section 3 of Hartmann,
+Massaneda, Nicolau and Ortega-Cerdà, MR3240999).
+
+The failure comes from a dimension count: `f ↦ f(0)` has a non-zero kernel in `K_Θ`, while the
+values at `0` of the normalized kernels are bounded below.
 -/
 
 open MeasureTheory Metric Set Filter Topology TauCeti
@@ -26,41 +30,12 @@ variable {Θ : ℂ → ℂ}
 
 private theorem one_sub_prod_le {ι : Type*} (t : Finset ι) (x : ι → ℝ) (h0 : ∀ i, 0 ≤ x i)
     (h1 : ∀ i, x i ≤ 1) : 1 - ∏ i ∈ t, x i ≤ ∑ i ∈ t, (1 - x i) := by
-  classical
-  induction t using Finset.induction_on with
+  induction t using Finset.cons_induction with
   | empty => simp
-  | insert i t hi ih =>
-    rw [Finset.prod_insert hi, Finset.sum_insert hi]
+  | cons i t hi ih =>
+    rw [Finset.prod_cons, Finset.sum_cons]
     have hp : ∏ i ∈ t, x i ≤ 1 := Finset.prod_le_one₀ (fun j _ ↦ h0 j) fun j _ ↦ h1 j
     nlinarith [h0 i, h1 i]
-
-/-- One minus the squared modulus of a Blaschke factor, divided by `1 - |w|²`, is bounded. -/
-private theorem one_sub_norm_sq_factor_le {a w : ℂ} (ha : ‖a‖ < 1) (hw : ‖w‖ < 1) :
-    1 - ‖(w - a) / (1 - conj a * w)‖ ^ 2 ≤ (1 + ‖a‖) / (1 - ‖a‖) * (1 - ‖w‖ ^ 2) := by
-  have ha1 : 0 < 1 - ‖a‖ := sub_pos.2 ha
-  have hw0 : 0 ≤ 1 - ‖w‖ ^ 2 := sub_nonneg.2 (pow_le_one₀ (norm_nonneg _) hw.le)
-  have hd : 1 - ‖a‖ ≤ ‖1 - conj a * w‖ := by
-    refine le_trans ?_ (norm_sub_norm_le _ _)
-    rw [norm_one, norm_mul, Complex.norm_conj]
-    exact sub_le_sub_left (mul_le_of_le_one_right (norm_nonneg _) hw.le) _
-  have hd0 : 0 < ‖1 - conj a * w‖ := ha1.trans_le hd
-  have hid : Complex.normSq (1 - conj a * w) - Complex.normSq (w - a) =
-      (1 - Complex.normSq a) * (1 - Complex.normSq w) := by
-    simp only [Complex.normSq_apply, Complex.sub_re, Complex.sub_im, Complex.mul_re,
-      Complex.mul_im, Complex.conj_re, Complex.conj_im, Complex.one_re, Complex.one_im]
-    ring
-  simp only [Complex.normSq_eq_norm_sq] at hid
-  have he : 1 - ‖(w - a) / (1 - conj a * w)‖ ^ 2 =
-      (1 - ‖a‖ ^ 2) * (1 - ‖w‖ ^ 2) / ‖1 - conj a * w‖ ^ 2 := by
-    rw [norm_div, div_pow, ← hid, sub_div, div_self (pow_ne_zero 2 hd0.ne')]
-  have h2 : (1 + ‖a‖) / (1 - ‖a‖) * (1 - ‖w‖ ^ 2) =
-      (1 - ‖a‖ ^ 2) * (1 - ‖w‖ ^ 2) / (1 - ‖a‖) ^ 2 := by
-    field_simp
-    ring
-  rw [he, h2]
-  refine div_le_div_of_nonneg_left (mul_nonneg ?_ hw0) (pow_pos ha1 2)
-    (pow_le_pow_left₀ ha1.le hd 2)
-  exact sub_nonneg.2 (pow_le_one₀ (norm_nonneg _) ha.le)
 
 /-- A finite Blaschke product of positive degree has modulus less than one at the origin. -/
 private theorem norm_apply_zero_lt_one {n : ℕ} (hn : 1 ≤ n) (hΘ : IsFiniteBlaschke Θ n) :
@@ -98,7 +73,7 @@ theorem finiteBlaschke_dirac {n : ℕ} (hn : 2 ≤ n) (hΘ : IsFiniteBlaschke Θ
   refine ⟨fun f ↦ ?_, ?_, ?_⟩
   · simpa using (f : HardySpace).norm_diskFunction_le (w := 0) (by simp)
   · obtain ⟨c, a, hc, ha, he⟩ := hΘ
-    set M : ℝ := ∑ i, (1 + ‖a i‖) / (1 - ‖a i‖) with hM
+    set M : ℝ := ∑ i, (1 - ‖a i‖ ^ 2) / (1 - ‖a i‖) ^ 2 with hM
     have hd : 0 < √M + 1 := by positivity
     refine ⟨(1 - ‖Θ 0‖) / (√M + 1), div_pos (sub_pos.2 hΘ0) hd, fun w hw k hk ↦ ?_⟩
     have hw1 : ‖w‖ < 1 := mem_ball_zero_iff.1 hw
@@ -108,7 +83,7 @@ theorem finiteBlaschke_dirac {n : ℕ} (hn : 2 ≤ n) (hΘ : IsFiniteBlaschke Θ
       simp only [norm_mul, hc, one_mul, norm_prod, ← Finset.prod_pow]
       rw [hM, Finset.sum_mul]
       refine (one_sub_prod_le _ _ (fun i ↦ sq_nonneg _) fun i ↦ ?_).trans
-        (Finset.sum_le_sum fun i _ ↦ one_sub_norm_sq_factor_le (ha i) hw1)
+        (Finset.sum_le_sum fun i _ ↦ one_sub_norm_sq_moebius_le (ha i) hw1.le)
       refine pow_le_one₀ (norm_nonneg _) ?_
       rw [← blaschkeFactor_of_norm_lt_one (ha i)]
       exact norm_blaschkeFactor_le_one (ha i).le hw1.le

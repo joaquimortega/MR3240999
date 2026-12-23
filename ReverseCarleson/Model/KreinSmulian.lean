@@ -5,7 +5,7 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import ReverseCarleson.Defs
+public import Mathlib.Analysis.Complex.Basic
 public import Mathlib.Analysis.Normed.Module.WeakDual
 public import Mathlib.Analysis.LocallyConvex.WeakDual
 public import TauCeti.Analysis.LocallyConvex.WeakDual.Annihilator
@@ -13,10 +13,18 @@ public import TauCeti.Analysis.Normed.Module.Dual.KreinSmulian
 
 /-!
 # The theorem of Krein and Smulian for subspaces of the dual of a separable space
+
+A subspace `V` of the dual of a separable Banach space that is closed under limits of bounded
+sequences (at every point) is weak-* closed; so it contains every functional that vanishes on the
+common kernel of `V`. This is the closedness argument behind the density of the continuous
+functions in `K_Θ` (Aleksandrov; Section 3 of Hartmann, Massaneda, Nicolau and Ortega-Cerdà,
+MR3240999).
+
+The proof applies the Krein–Smulian theorem of Tau Ceti: it is enough that `V` meets the closed
+unit ball in a weak-* closed set, and on that ball the weak-* topology is metrizable.
 -/
 
-open MeasureTheory Metric Set Filter Topology TauCeti WeakDual
-open scoped ENNReal ComplexConjugate Real InnerProductSpace
+open Metric Set Filter Topology TauCeti WeakDual
 
 public noncomputable section
 
