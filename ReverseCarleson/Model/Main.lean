@@ -31,7 +31,13 @@ variable {Θ : ℂ → ℂ}
 * `C ‖k‖₂ ≤ ‖k‖_{L²(μ)}` for the reproducing kernels, inequality (3.1);
 * there is a function `f ≠ 0` with `J f = 0`, with radial limit `0` `μ`-almost everywhere;
 * there is no constant `C > 0` with `C ‖f‖₂ ≤ ‖f‖_{L²(μ)}` for the functions `f` of `K_Θ` that are
-  continuous on the closed disc. -/
+  continuous on the closed disc.
+
+The paper writes `K_Θ ⊂ L²(μ)` and uses that every `f ∈ K_Θ` has boundary values `μ`-almost
+everywhere (Poltoratski's theorem, reference [10] of the paper). We do not prove or claim this for a
+general `f`: `J f` is defined by continuity from the functions that are continuous on the closed
+disc, and it is identified with the radial limits of `f` only for those functions, for the
+reproducing kernels and for the function `f` of the fourth part. -/
 theorem theorem3_1_of_degree (hΘ : IsInner Θ) (hB : ∀ n ≤ 2, ¬ IsFiniteBlaschke Θ n) :
     ∃ (μ : Measure Circle) (_ : IsFiniteMeasure μ) (J : modelSpace Θ →L[ℂ] Lp ℂ 2 μ),
       (∀ (f : modelSpace Θ) (F : ℂ → ℂ), IsContinuousExtension (f : HardySpace) F →
@@ -46,8 +52,10 @@ theorem theorem3_1_of_degree (hΘ : IsInner Θ) (hB : ∀ n ≤ 2, ¬ IsFiniteBl
         IsContinuousExtension (f : HardySpace) F → C * ‖f‖ ≤ ‖J f‖ := by
   sorry
 
-/-- **Theorem 3.1.** The statement of the paper, for an inner function that is not a finite Blaschke
-product; see `theorem3_1_of_degree` for the meaning of each part. -/
+/-- **Theorem 3.1** of the paper, with `K_Θ ⊂ L²(μ)` understood as the bounded operator `J`, for an
+inner function that is not a finite Blaschke product (the unimodular constants are the Blaschke
+products of degree `0`). See `theorem3_1_of_degree` for the meaning of each part and for what is not
+claimed. -/
 theorem theorem3_1 (hΘ : IsInner Θ) (hB : ∀ n, ¬ IsFiniteBlaschke Θ n) :
     ∃ (μ : Measure Circle) (_ : IsFiniteMeasure μ) (J : modelSpace Θ →L[ℂ] Lp ℂ 2 μ),
       (∀ (f : modelSpace Θ) (F : ℂ → ℂ), IsContinuousExtension (f : HardySpace) F →

@@ -28,8 +28,18 @@ theorem IsInner.exists_eq_mul (hΘ : IsInner Θ) (h0 : Θ 0 = 0) :
     ∃ θ : ℂ → ℂ, IsInner θ ∧ ∀ z ∈ ball (0 : ℂ) 1, Θ z = z * θ z := by
   sorry
 
+/-- If `Θ = z θ` with `θ` inner, then `Θ` is inner. -/
+theorem IsInner.of_eq_mul (hθ : IsInner θ) (h : ∀ z ∈ ball (0 : ℂ) 1, Θ z = z * θ z) :
+    IsInner Θ := by
+  sorry
+
+/-- If `Θ = z θ`, the backward shift maps `K_Θ` into `K_θ`: `K_Θ = ℂ ⊕ z K_θ`. -/
+theorem backwardShift_mem_of_eq_mul (hθ : IsInner θ) (h : ∀ z ∈ ball (0 : ℂ) 1, Θ z = z * θ z)
+    {f : HardySpace} (hf : f ∈ modelSpace Θ) : backwardShift f ∈ modelSpace θ := by
+  sorry
+
 /-- If `Θ = z θ`, the dimension of `K_Θ` is at most the dimension of `K_θ` plus one. -/
-theorem finrank_modelSpace_le (hΘ : IsInner Θ) (hθ : IsInner θ)
+theorem finrank_modelSpace_le (hθ : IsInner θ)
     (h : ∀ z ∈ ball (0 : ℂ) 1, Θ z = z * θ z) [FiniteDimensional ℂ (modelSpace θ)] :
     FiniteDimensional ℂ (modelSpace Θ) ∧
       Module.finrank ℂ (modelSpace Θ) ≤ Module.finrank ℂ (modelSpace θ) + 1 := by
@@ -37,7 +47,7 @@ theorem finrank_modelSpace_le (hΘ : IsInner Θ) (hθ : IsInner θ)
 
 /-- The embedding of `K_Θ = ℂ ⊕ z K_θ` in `L²(σ)`: it gives the boundary values of the functions
 `f = G₁ + G₂ θ` with `G₁` and `G₂` in the disc algebra. -/
-theorem IsClarkMeasure.exists_embedding_mul (hΘ : IsInner Θ) (hθ : IsInner θ)
+theorem IsClarkMeasure.exists_embedding_mul (hθ : IsInner θ)
     (h : ∀ z ∈ ball (0 : ℂ) 1, Θ z = z * θ z) (hσ : IsClarkMeasure θ σ) :
     ∃ J : modelSpace Θ →L[ℂ] Lp ℂ 2 σ, ∀ (f : modelSpace Θ) (G₁ G₂ : ℂ → ℂ),
       InDiscAlgebra G₁ → InDiscAlgebra G₂ →
@@ -47,14 +57,14 @@ theorem IsClarkMeasure.exists_embedding_mul (hΘ : IsInner Θ) (hθ : IsInner θ
 
 /-- If `K_Θ` has dimension at least three, the Clark measure of `θ` is not concentrated at one
 point. -/
-theorem IsClarkMeasure.measure_compl_singleton_ne_zero (hΘ : IsInner Θ) (hθ : IsInner θ)
+theorem IsClarkMeasure.measure_compl_singleton_ne_zero (hθ : IsInner θ)
     (h : ∀ z ∈ ball (0 : ℂ) 1, Θ z = z * θ z) (hσ : IsClarkMeasure θ σ)
     (hB : ∀ n ≤ 2, ¬ IsFiniteBlaschke Θ n) (ζ : Circle) :
     σ {ζ}ᶜ ≠ 0 := by
   sorry
 
 /-- The reverse inequality (3.1) for the reproducing kernels, when `Θ` vanishes at the origin. -/
-theorem IsClarkMeasure.exists_le_integral_modelKernel (hΘ : IsInner Θ) (hθ : IsInner θ)
+theorem IsClarkMeasure.exists_le_integral_modelKernel (hθ : IsInner θ)
     (h : ∀ z ∈ ball (0 : ℂ) 1, Θ z = z * θ z) (hσ : IsClarkMeasure θ σ)
     (hB : ∀ n ≤ 2, ¬ IsFiniteBlaschke Θ n) :
     ∃ C : ℝ, 0 < C ∧ ∀ w ∈ ball (0 : ℂ) 1,

@@ -5,7 +5,7 @@
 **`exists_isClarkMeasure`.** `F = (1+θ)/(1-θ)` is holomorphic and `Re F = (1-|θ|²)/|1-θ|² ≥ 0`: `exists_isFiniteMeasure_eq_herglotzTransform_add`. `Re((ζ+z)/(ζ-z)) = (1-|z|²)/|ζ-z|²`. Conversely `IsClarkMeasure` gives `Re σ.herglotzTransform = Re F`.
 
 **Dilations (helper).** Let `F` be holomorphic in `D` with `Re F ≥ 0`, and `σ` finite with `Re σ.herglotzTransform = Re F`. The measures `σ_r` with density `Re F(rζ)` for the normalized measure of `Circle` converge weakly to `σ` as `r → 1⁻`: `Re σ_r.herglotzTransform(z) = Re F(rz)` (Poisson formula for the function `F_r`, harmonic near the closed disc) `→ Re F(z)`; use `tendsto_finiteMeasure_of_re_herglotzTransform_tendsto`.
-(The normalized measure of `Circle` is the image of `haarAddCircle` by `toCircle`.)
+(Tau Ceti, `MeasureTheory/Group/Circle`: `circleDensityMeasure`, `isFiniteMeasure_circleDensityMeasure`, `integral_circleDensityMeasure` are these measures; the private lemma `exists_isFiniteMeasure_comp_mul_eq_integral_add_div_sub` of `Complex/Herglotz/Basic` has a proof to follow; `AddCircle.integral_haarAddCircle_comp_toCircle` relates `haarAddCircle` and `circleAverage`. The normalized measure of `Circle` is the image of `haarAddCircle` by `toCircle`.)
 
 **`IsClarkMeasure.integral_norm_sq`.** Let `0 < s < 1`, `F_s = (1+sθ)/(1-sθ)`, `Re F_s = (1-s²|θ|²)/|1-sθ|²`, and `σ_s` its measure (sθ is not inner, but only the Herglotz theorem is used). `Re F_s → Re F` pointwise, so `σ_s → σ` weakly as `s → 1⁻`. Let `M` be a bound for `|G₂|`. All means are on `|z| = r`, `r → 1⁻`.
 1. `∫|G₁+G₂|²dσ_s = lim_r ∫|G₁(rζ)+G₂(rζ)|² Re F_s(rζ)dm` (weak convergence of the dilations and uniform convergence `G_i(r·) → G_i` on the circle).
@@ -13,7 +13,7 @@
 3. `|(G₁+G₂) - (G₁+G₂θ)| = |G₂||1-θ| ≤ M|1-θ|` and `|1-θ| ≤ |1-sθ| + (1-s)|θ| ≤ 2|1-sθ|`. So `∫|G₂|²|1-θ|²Re F_s dm ≤ 4M²∫(1-s²|θ_r|²)dm → 4M²(1-s²)` (as `∫|θ_r|²dm → 1`).
 4. Triangle inequality in `L²(Re F_s(r·)dm)` and `r → 1`: `|(∫|G₁+G₂|²dσ_s)^{1/2} - ‖f‖| ≤ 2M√(1-s²)`. Let `s → 1`: `∫|G₁+G₂|²dσ = ‖f‖²`.
 
-**`IsClarkMeasure.exists_embedding`.** Let `𝒟 ⊆ K_θ` be the subspace of the `f` for which `G₁, G₂` exist. If `(G₁,G₂)` and `(G₁',G₂')` represent the same `f`, the previous identity for the difference (`f = 0`) gives `G₁+G₂ = G₁'+G₂'` `σ`-a.e. So `J₀f = conj ζ (G₁+G₂)` is well defined on `𝒟`, linear and isometric (`|ζ| = 1`). `𝒟` contains the kernels: `z k_w^θ = z/(1-conj w z) - conj(θ(w)) z/(1-conj w z) θ`. The kernels span a dense subspace (`f ⟂` all the kernels gives `f(w) = 0` for all `w`). Extend by density (`LinearIsometry.extend`, `ContinuousLinearMap.extend`, or `LinearMap.extendOfNorm`).
+**`IsClarkMeasure.exists_embedding`.** Let `𝒟 ⊆ K_θ` be the subspace of the `f` for which `G₁, G₂` exist. If `(G₁,G₂)` and `(G₁',G₂')` represent the same `f`, the previous identity for the difference (`f = 0`) gives `G₁+G₂ = G₁'+G₂'` `σ`-a.e. So `J₀f = conj ζ (G₁+G₂)` is well defined on `𝒟`, linear and isometric (`|ζ| = 1`). `𝒟` contains the kernels: `z k_w^θ = z/(1-conj w z) - conj(θ(w)) z/(1-conj w z) θ`. The kernels span a dense subspace (`f ⟂` all the kernels gives `f(w) = 0` for all `w`). Extend by density: `LinearMap.extendOfIsometry`, `extendOfIsometry_eq` (`Mathlib/Analysis/Normed/Operator/Extend`: dense range and `‖f x‖ = ‖e x‖`).
 This is Clark's unitary operator; we do not need that it is onto.
 
 ## `Model/Radial.lean`
@@ -22,13 +22,14 @@ This is Clark's unitary operator; we do not need that it is onto.
 For `ζ` in the circle, `1/2 ≤ r < 1` and `|τ-ζ| ≤ 1-r`: `|τ-rζ| ≤ 2(1-r)`, so `P(rζ) ≥ (1-r²)/(4(1-r)²) σ(B(ζ,1-r)) ≥ σ(B(ζ,1-r))/(4(1-r))` (*).
 So `liminf σ(B(ζ,δ))/δ = 0` `m`-a.e.; `m(B(ζ,δ)) ≃ δ`; the derivative `dσ/dm` exists `m`-a.e. as the limit of `σ(B)/m(B)` (Besicovitch, for the images of the measures in `ℂ`), so it is `0` `m`-a.e. and `σ ⟂ m`.
 (b) By the same theorem with the measures exchanged, `m(B(ζ,δ))/σ(B(ζ,δ)) → (dm/dσ)(ζ) = 0` for `σ`-a.e. `ζ`. So `σ(B(ζ,δ))/δ → ∞` and by (*) `P(rζ) → ∞` as `r → 1⁻`.
+Details: only `m(B(ζ,δ)) ≥ δ/π` (`0 < δ ≤ π`) is needed, from `|e(t)-e(s)| ≤ 2π|t-s|`. `Circle` has no `HasBesicovitchCovering` instance, so use the images in `ℂ`; `ae_map_iff` and the measurability of `rnDeriv` go back. `Besicovitch.ae_tendsto_rnDeriv` has closed balls, as (*). The a.e. convergent sequence: `TendstoInMeasure.exists_seq_tendsto_ae'` with `tendsto_eLpNorm_diskFunction_sub` (`HardySpace.exists_seq_tendsto_ae` is private).
 (c) `P(z) ≤ |1+θ|/|1-θ| ≤ 2/|1-θ(z)|`, so `|1-θ(rζ)| ≤ 2/P(rζ) → 0`.
 The limit is also nontangential (the same proof), but we only state the radial limit.
 
 ## `Model/Origin.lean`
-**`IsInner.exists_eq_mul`.** `θ = Θ/z` with the removable singularity (`dslope Θ 0`). `|θ| ≤ 1` by Schwarz's lemma. `|θ(r e(t))| = |Θ(r e(t))|/r → 1`.
-**Structure (paper: `K_Θ = ℂ ⊕ zK_θ`).** For `f ∈ K_Θ` let `S*f = (f-f(0))/z ∈ H²`. `⟪θh, S*f⟫ = ⟪zθh, f⟫ = 0`, so `S*f ∈ K_θ`; `f = f(0) + z S*f` and `‖f‖² = |f(0)|² + ‖S*f‖²`.
-**`finrank_modelSpace_le`.** `f ↦ (f(0), S*f)` is injective into `ℂ × K_θ`.
+**`IsInner.exists_eq_mul`.** The case `a = 0` of `IsInner.exists_eq_blaschke_mul` (M05). Directly: `θ = Θ/z` with the removable singularity (`dslope Θ 0`). `|θ| ≤ 1` by Schwarz's lemma. `|θ(r e(t))| = |Θ(r e(t))|/r → 1`.
+**Structure (paper: `K_Θ = ℂ ⊕ zK_θ`).** For `f ∈ K_Θ` `S*f` is `backwardShift f` (M05). `⟪θh, S*f⟫ = ⟪zθh, f⟫ = 0`, so `S*f ∈ K_θ` (`backwardShift_mem_of_eq_mul`); `f = f(0) + z S*f` and `‖f‖² = |f(0)|² + ‖S*f‖²`.
+**`finrank_modelSpace_le`.** `f ↦ (f(0), S*f)` is injective into `ℂ × K_θ`; or `finrank_modelSpace_blaschke_mul` with `a = 0`.
 **`exists_embedding_mul`.** With `J₀` the embedding of `K_θ`, `Jf = f(0) + ζ J₀(S*f)`, bounded. If `f = G₁+G₂θ`, then `z S*f = (G₁-f(0)) + G₂θ`, so `J₀(S*f) = conj ζ (G₁-f(0)+G₂)` and `Jf = G₁+G₂`.
 Remark: this is where the decomposition of the paper is needed: for `f` continuous on the closed disc, `S*f` is also continuous, while the components of `f` in `K_Θ = K_θ ⊕ ℂθ` are not.
 **`measure_compl_singleton_ne_zero`.** If `σ({ζ}ᶜ) = 0`, `L²(σ)` has dimension `≤ 1` (every function is a.e. constant), so by `J₀` `dim K_θ ≤ 1`, `dim K_Θ ≤ 2`, and by M05 `Θ` is a Blaschke product of degree `≤ 2`. (Paper: "the support of `μ` contains at least two points, since `Θ₀` is not a single Blaschke factor".)

@@ -2,7 +2,7 @@
 Depends on M01, M02. `1 < p`. For an arc `I` of length `ℓ` and `h ∈ (0,1)`,
 `φ_h(z) = h^{-1} ∫_{S_{I,h}} (1-|w|²)^{p-1} |1 - conj w z|^{-p} dA(w)` (`balayage p I h z`).
 
-**Polar coordinates** (helper). For `g ≥ 0` measurable, `∫⁻_{window I h} g = ∫⁻_{r ∈ Icc (1-h) 1} ∫⁻_{θ ∈ Ioo a b} ofReal r · g(r e^{iθ})` with `a, b` from `IsArc`. (`Complex.lintegral_comp_polarCoord_symm`, periodicity in `θ`; end points and `z = 0` are null.)
+**Polar coordinates** (helper). For `g ≥ 0` measurable, `∫⁻_{window I h} g = ∫⁻_{r ∈ Icc (1-h) 1} ∫⁻_{θ ∈ Ioo a b} ofReal r · g(r e^{iθ})` with `a, b` from `IsArc`. (`AnalysisToolkit.lintegral_eq_lintegral_circleMap`, in `AnalysisToolkit.Complex.Polar`, with an indicator; then periodicity in `θ`; end points and `z = 0` are null.)
 
 **`balayage_le`** (paper, "integrating in polar coordinates"). For `|z| ≤ 1`, `r = |w| < 1`: `(1-r²)^{p-1} ≤ 2^{p-1}(1-r)^{p-1}` and by `lintegral_kernel_le` the integral in `θ` is `≤ 2π (p/(p-1)) (1-r)^{1-p}`. So `φ_h(z) ≤ h^{-1}∫_{1-h}^1 2^{p-1} 2π p/(p-1) dr = 2^p π p/(p-1)`.
 *Gap of the paper*: it writes this only for `z ∈ Ī`, and the bound is needed for all `z` in the closed disc, because `μ` lives there.
@@ -17,9 +17,9 @@ Integrate the hypothesis over `S_{I,h}` (points with `|w| = 1` are null): `C·A(
 
 **`exists_le_window`** (2) ⟹ (3). Given an arc `I ⊇ circlePoint '' Ioo a b`, let `J = circlePoint '' Icc a' b'` be the closed arc with the same centre and length `ℓ/2`; `J ⊆ I`, and `J ⊆ window I ℓ`. Apply (2.1) to `J`, `h = h_n → 0`: `cℓ/2 ≤ ∫ φ_{h_n} dμ`. Reverse Fatou (`limsup_lintegral_le`, dominated by the constant of `balayage_le`; `μ` finite and carried by the closed disc):
 `cℓ/2 ≤ ∫ limsup φ_{h_n} dμ ≤ C' μ(J)`, because the limsup is `0` outside `J` and `≤ C'` on `J`. So `μ(window I ℓ) ≥ μ(J) ≥ cℓ/(2C')`.
-*Differences with the paper*: the proof of the paper gives `μ(Ī) ≳ |I|`; for the windows of arcs that are not closed one goes to a smaller closed arc. The limit of `φ_h` on `Ī` is not proved there to exist, so we use the upper limit instead of "dominated convergence".
+*Differences with the paper*: the proof of the paper gives `μ(Ī) ≳ |I|`; for the windows of arcs that are not closed one goes to a smaller closed arc. The limit of `φ_h` on `Ī` is not proved there to exist (it does exist), so we use the upper limit instead of "dominated convergence".
 
-**`le_lintegral_of_le_rnDeriv`** (4) ⟹ (1). `∫|f|^p dμ ≥ ∫_{sphere}|f|^p dμ ≥ ∫ |f|^p (dν/dm) dm ≥ C∫|f|^p d arcLength = 2πC‖f‖_p^p` (`withDensity_rnDeriv_le`, `lintegral_arcLength`). The paper takes `C₁ = C₄`, forgetting `2π`.
+**`le_lintegral_of_le_rnDeriv`** (4) ⟹ (1). `∫|f|^p dμ ≥ ∫_{sphere}|f|^p dμ ≥ ∫ |f|^p (dν/dm) dm ≥ C∫|f|^p d arcLength = 2πC‖f‖_p^p` (`withDensity_rnDeriv_le`, `lintegral_arcLength`). The paper writes the equality `C₄∫|f|^p dm = C₄‖f‖_p^p`, forgetting `2π`; its choice `C₁ = C₄` is still valid because `2π ≥ 1`.
 
 **`theorem2_1`.** 1 ⟹ 2: `k_w` is in the disc algebra (the pole `1/conj w` is outside the closed disc), so `IsHardy`; apply (1) to `k_w` and divide by `‖k_w‖_p^p ∈ (0,∞)`. 2 ⟹ 3: `exists_le_window`. 3 ⟹ 4: `le_rnDeriv_of_le_window`. 4 ⟹ 1.
 

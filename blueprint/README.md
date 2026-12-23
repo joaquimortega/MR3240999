@@ -20,7 +20,7 @@ The inner product is conjugate linear in the **first** variable. `F_r(z) = F(rz)
 **Tools of Tau Ceti for `H²`** (`TauCeti.Analysis.Fourier.Hardy.*`; write `x : HardySpace`):
 `x.differentiableOn_diskFunction`; `x.tendsto_eLpNorm_diskFunction_sub` (`x_r → x` in `L²(m)` as `r → 1⁻`); `x.tendsto_circleAverage_norm_sq_diskFunction` (means of `|x|²` on `|z| = r` tend to `‖x‖²`);
 `HardySpace.eqOn_diskFunction_zero_iff` (two elements with the same function in `D` are equal); `HardySpace.exists_eqOn_diskFunction_of_harmonic_majorant` (`F` holomorphic with `|F|² ≤ u`, `u` harmonic, is the function of some `x ∈ H²` with `‖x‖² ≤ u(0)`);
-`x.poissonMajorant`, `x.norm_sq_diskFunction_le_poissonMajorant`, `x.poissonMajorant_zero`, `x.harmonicOnNhd_poissonMajorant`; `reproducingKernel w`, `inner_reproducingKernel`, `diskFunction_reproducingKernel`; `HardySpace.ae_ne_zero` (boundary uniqueness).
+`x.poissonMajorant`, `x.norm_sq_diskFunction_le_poissonMajorant`, `x.poissonMajorant_zero`, `x.harmonicOnNhd_poissonMajorant`; `reproducingKernel w` (`w` in the subtype `ball (0:ℂ) 1`), `inner_reproducingKernel`, `diskFunction_reproducingKernel`; `HardySpace.ae_ne_zero` (boundary uniqueness).
 **Herglotz**: `μ.herglotzTransform`, `exists_isFiniteMeasure_eq_herglotzTransform_add`, `tendsto_finiteMeasure_of_re_herglotzTransform_tendsto`, `Measure.ext_of_re_herglotzTransform_eq`.
 
 **Pairing of `H²` by circle means** (used many times; prove it once in `Model/Inner`): for `f, g ∈ H²`, `∫ conj (g(r e(t))) f(r e(t)) dm(t) → ⟪g, f⟫` as `r → 1⁻`, because `f_r → f`, `g_r → g` in `L²(m)`.

@@ -24,7 +24,8 @@ namespace ReverseCarleson
 variable {Θ : ℂ → ℂ}
 
 /-- For a finite Blaschke product of degree at least two and `μ = δ₀`: `μ` is a Carleson measure for
-`K_Θ`, the reverse inequality holds for the reproducing kernels, and it fails in `K_Θ`. -/
+`K_Θ`, the reverse inequality holds for the reproducing kernels, and it fails in `K_Θ`.
+Here `‖f‖_{L²(δ₀)} = |f(0)|`. -/
 theorem finiteBlaschke_dirac {n : ℕ} (hn : 2 ≤ n) (hΘ : IsFiniteBlaschke Θ n) :
     (∀ f : modelSpace Θ, ‖(f : HardySpace).diskFunction 0‖ ≤ ‖f‖) ∧
       (∃ C : ℝ, 0 < C ∧ ∀ w ∈ ball (0 : ℂ) 1, ∀ k : modelSpace Θ, IsModelKernel Θ w k →

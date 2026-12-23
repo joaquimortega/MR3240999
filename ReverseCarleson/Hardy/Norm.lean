@@ -6,7 +6,9 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import ReverseCarleson.Defs
+public import AnalysisToolkit.CirclePolynomials.Arcs
 public import AnalysisToolkit.CirclePolynomials.Hardy
+public import TauCeti.Analysis.Complex.Poisson.InverseSquare
 
 /-!
 # The norm of the Hardy space and of its reproducing kernels

@@ -21,4 +21,4 @@ The integrand is nonnegative and `2π`-periodic and `(a,b)` has length at most `
 
 **`hardyNorm_szegoKernel`.** Powers `1/p` of the two estimates; `(1-p)/p = -(1-1/p)`.
 
-**`norm_normalizedKernel_two_sq`.** `‖k_w‖_2² = 1/(1-|w|²)` (mean of `|1 - conj w z|^{-2}` on the unit circle: `TauCeti.circleAverage_inv_norm_sub_sq_of_mem_ball`, or `norm_reproducingKernel_sq`), and for `|z| = 1`, `|1 - conj w z| = |z - w|`. So `|K_w(z)|² = (1-|w|²)/|z-w|² = poissonKernel 0 w z`. The paper says this for all `z`; it is true only on the circle (NOTEBOOK).
+**`norm_normalizedKernel_two_sq`.** `‖k_w‖_2² = 1/(1-|w|²)` (mean of `|1 - conj w z|^{-2}` on the unit circle: `TauCeti.circleAverage_inv_norm_sub_sq_of_mem_ball` in `TauCeti.Analysis.Complex.Poisson.InverseSquare`, or `TauCeti.circleAverage_poissonKernel`, or `norm_reproducingKernel_sq`), and for `|z| = 1`, `|1 - conj w z| = |z - w|`. So `|K_w(z)|² = (1-|w|²)/|z-w|² = poissonKernel 0 w z`. The paper says this for all `z`; it is true only on the circle (NOTEBOOK).

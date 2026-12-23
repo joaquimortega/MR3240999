@@ -52,6 +52,34 @@ theorem mem_modelSpace_iff (hΘ : IsInner Θ) {f : HardySpace} :
     f ∈ modelSpace Θ ↔ ∀ h : HardySpace, ⟪innerMul hΘ h, f⟫_ℂ = 0 := by
   sorry
 
+/-- The model space depends only on the values of `Θ` in the disc. -/
+theorem modelSpace_congr {Θ Θ' : ℂ → ℂ} (h : EqOn Θ Θ' (ball 0 1)) :
+    modelSpace Θ = modelSpace Θ' := by
+  sorry
+
+/-- The identity is an inner function. -/
+theorem isInner_id : IsInner fun z ↦ z := by
+  sorry
+
+/-- The backward shift `S* f = (f - f(0)) / z`: the adjoint of the multiplication by `z`. -/
+def backwardShift : HardySpace →L[ℂ] HardySpace :=
+  (innerMul isInner_id).toContinuousLinearMap.adjoint
+
+/-- `f = f(0) + z S* f`. -/
+theorem diskFunction_eq_add_backwardShift (f : HardySpace) {z : ℂ} (hz : z ∈ ball (0 : ℂ) 1) :
+    f.diskFunction z = f.diskFunction 0 + z * (backwardShift f).diskFunction z := by
+  sorry
+
+/-- The decomposition `f = f(0) + z S* f` is orthogonal. -/
+theorem norm_sq_eq_add_backwardShift (f : HardySpace) :
+    ‖f‖ ^ 2 = ‖f.diskFunction 0‖ ^ 2 + ‖backwardShift f‖ ^ 2 := by
+  sorry
+
+/-- The model space is invariant under the backward shift. -/
+theorem backwardShift_mem_modelSpace (hΘ : IsInner Θ) {f : HardySpace} (hf : f ∈ modelSpace Θ) :
+    backwardShift f ∈ modelSpace Θ := by
+  sorry
+
 /-- The reproducing kernel of the model space. -/
 theorem exists_isModelKernel (hΘ : IsInner Θ) {w : ℂ} (hw : w ∈ ball (0 : ℂ) 1) :
     ∃ k : modelSpace Θ, IsModelKernel Θ w k ∧

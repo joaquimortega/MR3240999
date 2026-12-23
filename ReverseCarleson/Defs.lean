@@ -64,7 +64,8 @@ def IsArc (I : Set ℂ) (ℓ : ℝ) : Prop :=
     circlePoint '' Ioo a b ⊆ I ∧ I ⊆ circlePoint '' Icc a b
 
 /-- The window `S_{I,h}`: the points `z` with `1 - h ≤ |z| ≤ 1` and `z / |z| ∈ I`. The Carleson
-window `S_I` of an arc of length `ℓ` is `window I ℓ`. -/
+window `S_I` of an arc of length `ℓ` is `window I ℓ`. The origin is in no window; this matters only
+if `h ≥ 1`. -/
 def window (I : Set ℂ) (h : ℝ) : Set ℂ := {z | 1 - h ≤ ‖z‖ ∧ ‖z‖ ≤ 1 ∧ z / (‖z‖ : ℂ) ∈ I}
 
 /-- The length measure on the unit circle, as a measure on `ℂ`. -/
