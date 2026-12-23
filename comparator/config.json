@@ -1,0 +1,40 @@
+{
+  "challenge_module": "ReverseCarlesonChallenge",
+  "solution_module": "ReverseCarlesonSolution",
+  "theorem_names": [
+    "ReverseCarleson.theorem2_1",
+    "ReverseCarleson.reverseCarleson_iff_restrict_sphere",
+    "ReverseCarleson.restrict_sphere_le_of_carleson",
+    "ReverseCarleson.hardyNorm_szegoKernel",
+    "ReverseCarleson.norm_normalizedKernel_two_sq",
+    "ReverseCarleson.hardyNormPow_eq_circleAverage",
+    "ReverseCarleson.isHardy_of_continuousOn",
+    "ReverseCarleson.balayage_le",
+    "ReverseCarleson.tendsto_balayage_zero",
+    "ReverseCarleson.le_balayage",
+    "ReverseCarleson.isSamplingPW_pwPointZero",
+    "ReverseCarleson.not_isSamplingPW_removed",
+    "ReverseCarleson.pwKernel_normalization",
+    "ReverseCarleson.pwKernel_reproducing",
+    "ReverseCarleson.pwMeasure_carleson",
+    "ReverseCarleson.pwMeasure_not_reverse",
+    "ReverseCarleson.pwMeasure_reverse_kernel",
+    "ReverseCarleson.exists_isModelKernel",
+    "ReverseCarleson.dense_continuous_modelSpace",
+    "ReverseCarleson.exists_isClarkMeasure",
+    "ReverseCarleson.IsClarkMeasure.exists_embedding",
+    "ReverseCarleson.exists_crofoot",
+    "ReverseCarleson.modelKernel_frostmanShift",
+    "ReverseCarleson.IsFiniteBlaschke.finrank_modelSpace",
+    "ReverseCarleson.isFiniteBlaschke_of_finiteDimensional",
+    "ReverseCarleson.theorem3_1_of_degree",
+    "ReverseCarleson.theorem3_1",
+    "ReverseCarleson.finiteBlaschke_dirac",
+    "ReverseCarleson.reverse_of_degree_one"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}

@@ -34,7 +34,7 @@ partial def closure (env : Environment) (todo : Array Name) : Array Name := Id.r
 unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   let pre := args.map String.toName   -- module prefixes to check
-  let env ← importModules #[{module := `ReverseCarleson.Main, importAll := true}] {} (level := .private)
+  let env ← importModules #[{module := `ReverseCarleson, importAll := true}] {} (level := .private)
   let cfg ← IO.ofExcept (Json.parse (← IO.FS.readFile "comparator/config.json"))
   let thms ← IO.ofExcept (cfg.getObjValAs? (Array String) "theorem_names")
   let cl := closure env (thms.map String.toName)
