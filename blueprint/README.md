@@ -4,7 +4,7 @@ A. Hartmann, X. Massaneda, A. Nicolau, J. Ortega-Cerdà, *Reverse Carleson measu
 
 | Document | Lean files (`ReverseCarleson/`) | Paper | Depends on |
 |---|---|---|---|
-| `M01_Norm.md` | `Hardy/Norm` | norm of `H^p` and of `k_λ` (Section 2) | `Defs` |
+| `M01_Norm.md` | `Hardy/Circle`, `Hardy/Norm` | norm of `H^p` and of `k_λ` (Section 2) | `Defs` |
 | `M02_Window.md` | `Hardy/Window` | (3) ⟹ (4); remark on (1.2) | `Defs` |
 | `M03_Balayage.md` | `Hardy/Balayage`, `Hardy/Main` | (2) ⟹ (3), (2.1), Theorem 2.1 | M01, M02 |
 | `M04_PaleyWiener.md` | `PaleyWiener/{Kadets,Main}` | Remark at the end of Section 2 | `Defs`, toolkit |
