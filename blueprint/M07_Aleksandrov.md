@@ -26,3 +26,16 @@ Split with `q = 1/2`, `s = 3/4`; `P_{z/ρ}` is bounded for `ρ` near `1`; so `|G
 2. *The common zeros of `V`.* Let `g ∈ X`, `v(g) = 0` for all `v ∈ V`. `ν_{e_{-n}} ∈ V`, `n ≥ 1`, because `Cν_{e_{-n}} = 0`; so the negative coefficients of `g` vanish, `g ∈ H²`, with continuous extension to the closed disc (H3). `ν_{Θh} ∈ V` for `h ∈ H²` (`Cν_{Θh} = Θh`; `H² ⊂ H^q`); so `⟪Θh, g⟫ = 0` and `g ∈ K_Θ`. By the choice of `φ`, `ν_φ(g) = ⟪φ,g⟫ = 0`.
 3. By Krein–Smulian `ν_φ ∈ V`: `φ = Cν_φ = ΘG`, `G ∈ ⋂H^q`. By Smirnov `G ∈ H²`, so `φ ∈ ΘH² ∩ K_Θ = {0}`.
 Identity used: for `ψ ∈ H²`, `Cν_ψ(z) = conj∫conj(ψ)k_z = ⟪k_z,ψ⟫ = ψ(z)`.
+
+## Implementation notes
+* H2 and H3 use one helper: the solution of the Dirichlet problem on a disc
+  (`TauCeti.exists_harmonicOnNhd_ball_continuousOn_closedBall_eqOn_sphere`) with its Poisson
+  representation (`InnerProductSpace.HarmonicContOnCl.circleAverage_poissonKernel_smul`).
+  H2 compares with `SubharmonicOn.le_of_le_sphere`.
+* The two Hölder estimates (on `E_ρ` in the splitting, Jensen in Smirnov) are one weighted
+  inequality, `∫ w f^q ≤ (∫ w f^s)^{q/s} (∫ w)^{1-q/s}`.
+* SIMPLIFICATION (Smirnov): the uniform convergence `P_{z/ρ} → P_z` is not used. One has
+  `‖φ_ρ‖² ≤ (1+x)‖φ‖² + (1+x⁻¹)‖φ_ρ - φ‖²`, dominated convergence applies to
+  `∫ P_{z/ρ}‖φ‖²`, and `η = 1 - x`.
+* In Kolmogorov step (a), `u(τ) = conj ν(P_{Rτ})` is `exists_continuous_density`; its Fourier
+  coefficients are `R^n conj ν(e_n)`, which gives the identity with `Cν(R z')`.

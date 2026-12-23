@@ -8,11 +8,30 @@ module
 public import ReverseCarleson.Model.Inner
 public import ReverseCarleson.Model.KreinSmulian
 public import ReverseCarleson.Model.Kolmogorov
+public import AnalysisToolkit.CirclePolynomials.Hardy
 public import TauCeti.Analysis.InnerProductSpace.Harmonic.Subharmonic
 public import TauCeti.Analysis.Complex.HolomorphicFunctions.Montel.Basic
+public import TauCeti.Analysis.PDE.PoissonIntegral.Ball
 
 /-!
 # Aleksandrov's theorem: the continuous functions are dense in the model space
+
+## Main results
+
+* `dense_continuous_modelSpace`: **Aleksandrov's theorem**, the functions of `K_Θ` with a
+  continuous extension to the closed disc are dense in `K_Θ`.
+* `exists_hardySpace_of_eq_mul`: **Smirnov's theorem**, if `φ ∈ H²` and `φ = Θ G` with `G` in all
+  the spaces `H^q`, `q < 1`, then `G ∈ H²`.
+* `circleAverage_rpow_le_of_eq_mul`: dividing by an inner function preserves the bound of the
+  means of order `q < 1`.
+
+For the density, a vector `φ ∈ K_Θ` orthogonal to the continuous functions of `K_Θ` is considered.
+The functionals on `C(𝕋)` whose Cauchy transform is `Θ G`, with `G` in all the `H^q`, form a
+weak-star closed subspace (Krein–Smulian, Kolmogorov and Montel). Hence the pairing with `φ` lies
+in it, so `φ = Θ G`, and Smirnov's theorem gives `φ ∈ Θ H²`, so `φ = 0`.
+
+The paper (A. Hartmann, X. Massaneda, A. Nicolau and J. Ortega-Cerdà, *Reverse Carleson measures
+in Hardy and model spaces*) quotes this theorem of Aleksandrov.
 
 ## Implementation notes
 
@@ -40,93 +59,58 @@ def InHardyBelowOne (G : ℂ → ℂ) : Prop :=
   DifferentiableOn ℂ G (ball 0 1) ∧ ∀ q ∈ Ioo (0 : ℝ) 1, ∃ C : ℝ, ∀ r ∈ Ico (0 : ℝ) 1,
     Real.circleAverage (fun z ↦ ‖G z‖ ^ q) 0 r ≤ C
 
-private theorem toCircle_mul_norm {ρ : ℝ} (hρ : 0 ≤ ρ) (t : UnitAddCircle) :
+private theorem norm_ofReal_mul_toCircle {ρ : ℝ} (hρ : 0 ≤ ρ) (t : UnitAddCircle) :
     ‖(ρ : ℂ) * AddCircle.toCircle t‖ = ρ := by
   rw [norm_mul, Circle.norm_coe, mul_one, Complex.norm_real, Real.norm_of_nonneg hρ]
-
-private theorem continuous_comp_circle {G : ℂ → ℂ} (hG : DifferentiableOn ℂ G (ball 0 1))
-    {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1) :
-    Continuous fun t : UnitAddCircle ↦ G (ρ * AddCircle.toCircle t) :=
-  hG.continuousOn.comp_continuous (continuous_const.mul
-    (continuous_subtypeVal.comp AddCircle.continuous_toCircle)) fun t ↦ by
-      rwa [mem_ball_zero_iff, toCircle_mul_norm hρ0]
 
 private theorem continuous_rpow_comp_circle {G : ℂ → ℂ} (hG : DifferentiableOn ℂ G (ball 0 1))
     {ρ q : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1) (hq : 0 ≤ q) :
     Continuous fun t : UnitAddCircle ↦ ‖G (ρ * AddCircle.toCircle t)‖ ^ q :=
-  (continuous_comp_circle hG hρ0 hρ1).norm.rpow_const fun _ ↦ Or.inr hq
-
-private theorem integrable_of_continuous {E : Type*} [NormedAddCommGroup E]
-    {f : UnitAddCircle → E} (hf : Continuous f) : Integrable f AddCircle.haarAddCircle :=
-  hf.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+  (continuous_comp_circle hG (abs_lt.2 ⟨by linarith, hρ1⟩)).norm.rpow_const fun _ ↦ Or.inr hq
 
 private theorem poissonKernel_le_of_norm_le {w : ℂ} {a : ℝ} (hw : ‖w‖ ≤ a) (ha : a < 1)
     (t : UnitAddCircle) :
     poissonKernel 0 w (AddCircle.toCircle t) ≤ ((1 - a) ^ 2)⁻¹ := by
-  have h1 : 1 - a ≤ ‖(AddCircle.toCircle t : ℂ) - w‖ := by
+  have h1 : 1 - a ≤ dist w (AddCircle.toCircle t : ℂ) := by
     have := norm_sub_norm_le (AddCircle.toCircle t : ℂ) w
     rw [Circle.norm_coe] at this
+    rw [dist_comm, dist_eq_norm]
     linarith
-  rw [poissonKernel_def, sub_zero, sub_zero, Circle.norm_coe, one_pow, inv_eq_one_div]
-  exact div_le_div₀ zero_le_one (by linarith [sq_nonneg ‖w‖]) (pow_pos (sub_pos.2 ha) 2)
-    (pow_le_pow_left₀ (sub_nonneg.2 ha.le) h1 2)
+  refine (poissonKernel_le_of_le_dist (R := 1) (sub_pos.2 ha) ?_ ?_ h1).trans ?_
+  · simpa using hw.trans ha.le
+  · simp
+  · rw [sub_zero, one_pow, inv_eq_one_div]
+    exact div_le_div_of_nonneg_right (by linarith [sq_nonneg ‖w‖]) (sq_nonneg _)
 
-/-- The Poisson integral on the circle of radius `ρ`, as an integral against the Haar measure. -/
-private theorem planarPoissonIntegral_eq_integral (g : ℂ → ℝ) {ρ : ℝ} (hρ : 0 < ρ) (w : ℂ) :
-    planarPoissonIntegral g 0 ρ w
-      = ∫ t : UnitAddCircle, poissonKernel 0 (w / ρ) (AddCircle.toCircle t)
+/-- The solution of the Dirichlet problem on the disc of radius `ρ`, with its representation as a
+Poisson integral against the Haar measure. -/
+private theorem exists_harmonic_eq_integral_poissonKernel {g : ℂ → ℝ} {ρ : ℝ} (hρ : 0 < ρ)
+    (hg : ContinuousOn g (sphere 0 ρ)) :
+    ∃ u : ℂ → ℝ, InnerProductSpace.HarmonicOnNhd u (ball 0 ρ) ∧ ContinuousOn u (closedBall 0 ρ) ∧
+      EqOn u g (sphere 0 ρ) ∧ ∀ w ∈ ball (0 : ℂ) ρ,
+        u w = ∫ t : UnitAddCircle, poissonKernel 0 (w / ρ) (AddCircle.toCircle t)
           * g (ρ * AddCircle.toCircle t) ∂AddCircle.haarAddCircle := by
-  rw [planarPoissonIntegral_def, circleAverage_zero_eq_integral]
+  obtain ⟨u, hh, hc, he⟩ :=
+    TauCeti.exists_harmonicOnNhd_ball_continuousOn_closedBall_eqOn_sphere (c := (0 : ℂ)) hg
+  refine ⟨u, hh, hc, he, fun w hw ↦ ?_⟩
+  have h : Real.circleAverage (poissonKernel 0 w • u) 0 ρ = u w :=
+    InnerProductSpace.HarmonicContOnCl.circleAverage_poissonKernel_smul
+      ⟨hh, by rwa [closure_ball 0 hρ.ne']⟩ hw
+  rw [← h, circleAverage_zero_eq_integral]
   refine integral_congr_ae (ae_of_all _ fun t ↦ ?_)
   have hρc : (ρ : ℂ) ≠ 0 := by exact_mod_cast hρ.ne'
-  have h : (ρ : ℂ) * AddCircle.toCircle t - w
-      = ρ * (AddCircle.toCircle t - w / ρ) := by
+  have hmem : (ρ : ℂ) * AddCircle.toCircle t ∈ sphere (0 : ℂ) ρ :=
+    mem_sphere_zero_iff_norm.2 (norm_ofReal_mul_toCircle hρ.le t)
+  have hsub : (ρ : ℂ) * AddCircle.toCircle t - w = ρ * (AddCircle.toCircle t - w / ρ) := by
     rw [mul_sub, mul_div_cancel₀ _ hρc]
   have hP : poissonKernel 0 w (ρ * AddCircle.toCircle t)
       = poissonKernel 0 (w / ρ) (AddCircle.toCircle t) := by
     simp only [poissonKernel_def, sub_zero]
-    rw [h, toCircle_mul_norm hρ.le, Circle.norm_coe, norm_mul, norm_div, Complex.norm_real,
-      Real.norm_of_nonneg hρ.le]
+    rw [hsub, norm_ofReal_mul_toCircle hρ.le, Circle.norm_coe, norm_mul, norm_div,
+      Complex.norm_real, Real.norm_of_nonneg hρ.le]
     have := hρ.ne'
     field_simp
-  simp only [Pi.smul_apply', hP, smul_eq_mul]
-
-open scoped Classical in
-/-- The Poisson integral of continuous data, completed by the data on the circle, is continuous
-on the closed disc and harmonic in the open disc. -/
-private theorem continuousOn_harmonicOnNhd_poisson {g : ℂ → ℝ} {ρ : ℝ} (hρ : 0 < ρ)
-    (hg : ContinuousOn g (sphere 0 ρ)) :
-    ContinuousOn ((ball 0 ρ).piecewise (planarPoissonIntegral g 0 ρ) g) (closedBall 0 ρ) ∧
-      InnerProductSpace.HarmonicOnNhd ((ball 0 ρ).piecewise (planarPoissonIntegral g 0 ρ) g)
-        (ball 0 ρ) := by
-  have habs : |ρ| = ρ := abs_of_pos hρ
-  have hharm : InnerProductSpace.HarmonicOnNhd
-      ((ball 0 ρ).piecewise (planarPoissonIntegral g 0 ρ) g) (ball 0 ρ) := by
-    intro x hx
-    have hx' : x ∈ (sphere (0 : ℂ) |ρ|)ᶜ := by
-      rw [habs]
-      exact fun h ↦ (mem_ball.1 hx).ne (mem_sphere.1 h)
-    have h := harmonicOnNhd_planarPoissonIntegral (c := 0)
-      (ContinuousOn.circleIntegrable hρ.le hg) x hx'
-    refine (InnerProductSpace.harmonicAt_congr_nhds ?_).2 h
-    filter_upwards [isOpen_ball.mem_nhds hx] with y hy
-    exact piecewise_eq_of_mem _ _ _ hy
-  refine ⟨fun x hx ↦ ?_, hharm⟩
-  rcases (mem_closedBall.1 hx).lt_or_eq with h | h
-  · exact (hharm x (mem_ball.2 h)).1.continuousAt.continuousWithinAt
-  have hxs : x ∈ sphere (0 : ℂ) ρ := mem_sphere.2 h
-  have hxb : x ∉ ball (0 : ℂ) ρ := fun h' ↦ (mem_ball.1 h').ne h
-  rw [← ball_union_sphere]
-  refine ContinuousWithinAt.union ?_ ?_
-  · have ht := tendsto_planarPoissonIntegral (c := 0) (R := ρ) (g := g) (z := x)
-      (by rwa [habs]) (by rwa [habs])
-    rw [habs] at ht
-    rw [ContinuousWithinAt, piecewise_eq_of_notMem _ _ _ hxb]
-    exact ht.congr' (eventually_nhdsWithin_of_forall fun y hy ↦
-      (piecewise_eq_of_mem _ _ _ hy).symm)
-  · have he : EqOn ((ball 0 ρ).piecewise (planarPoissonIntegral g 0 ρ) g) g (sphere 0 ρ) :=
-      fun y hy ↦ piecewise_eq_of_notMem _ _ _ fun h' ↦ (mem_ball.1 h').ne (mem_sphere.1 hy)
-    exact (hg x hxs).congr he (he hxs)
+  simp only [Pi.smul_apply', hP, he hmem, smul_eq_mul]
 
 /-- The **Poisson bound** for `‖G‖ ^ q`, `G` holomorphic in the disc. -/
 private theorem norm_rpow_le_integral_poissonKernel {G : ℂ → ℂ}
@@ -134,7 +118,6 @@ private theorem norm_rpow_le_integral_poissonKernel {G : ℂ → ℂ}
     (hz : ‖z‖ < ρ) (hρ1 : ρ < 1) :
     ‖G z‖ ^ q ≤ ∫ t : UnitAddCircle, poissonKernel 0 (z / ρ) (AddCircle.toCircle t)
       * ‖G (ρ * AddCircle.toCircle t)‖ ^ q ∂AddCircle.haarAddCircle := by
-  classical
   have hρ : 0 < ρ := (norm_nonneg _).trans_lt hz
   set u : ℂ → ℝ := fun w ↦ ‖G w‖ ^ q
   have hsub : closedBall (0 : ℂ) ρ ⊆ ball 0 1 := closedBall_subset_ball hρ1
@@ -147,16 +130,52 @@ private theorem norm_rpow_le_integral_poissonKernel {G : ℂ → ℂ}
     filter_upwards [Ioo_mem_nhdsGT hε] with r hr
     exact AnalyticOnNhd.norm_rpow_le_setAverage_ball ((hG.analyticOnNhd isOpen_ball).mono
       ((closedBall_subset_ball hr.2).trans hεU)) hr.1 hq
-  obtain ⟨hPc, hPh⟩ := continuousOn_harmonicOnNhd_poisson hρ (g := u)
+  obtain ⟨v, hvh, hvc, hve, hvP⟩ := exists_harmonic_eq_integral_poissonKernel hρ (g := u)
     (huc.mono sphere_subset_closedBall)
-  have hcl : closure (ball (0 : ℂ) ρ) = closedBall 0 ρ := closure_ball 0 hρ.ne'
   have hzb : z ∈ ball (0 : ℂ) ρ := mem_ball_zero_iff.2 hz
-  have h := SubharmonicOn.le_of_le_frontier isOpen_ball isBounded_ball hsh (hcl ▸ huc) hPh
-    (hcl ▸ hPc) (fun x hx ↦ ?_) z (subset_closure hzb)
-  · rwa [piecewise_eq_of_mem _ _ _ hzb, planarPoissonIntegral_eq_integral u hρ] at h
-  · rw [frontier_ball 0 hρ.ne'] at hx
-    rw [piecewise_eq_of_notMem]
-    exact fun h' ↦ (mem_ball.1 h').ne (mem_sphere.1 hx)
+  exact (hsh.le_of_le_sphere huc hvh hvc (fun x hx ↦ (hve hx).ge) z
+    (ball_subset_closedBall hzb)).trans_eq (hvP z hzb)
+
+/-- Bounded means of `‖G‖ ^ q` give a pointwise bound for `‖G‖ ^ q` on compact parts of the
+disc. -/
+private theorem norm_rpow_le_of_circleAverage_le {G : ℂ → ℂ}
+    (hG : DifferentiableOn ℂ G (ball 0 1)) {q C : ℝ} (hq : 0 ≤ q)
+    (hC : ∀ r ∈ Ico (0 : ℝ) 1, Real.circleAverage (fun z ↦ ‖G z‖ ^ q) 0 r ≤ C) {z : ℂ}
+    {ρ a : ℝ} (hz : ‖z‖ < ρ) (hρ1 : ρ < 1) (hza : ‖z‖ / ρ ≤ a) (ha : a < 1) :
+    ‖G z‖ ^ q ≤ ((1 - a) ^ 2)⁻¹ * C := by
+  have hρ : 0 < ρ := (norm_nonneg _).trans_lt hz
+  have hzρ : ‖z / (ρ : ℂ)‖ ≤ a := by
+    rwa [norm_div, Complex.norm_real, Real.norm_of_nonneg hρ.le]
+  refine (norm_rpow_le_integral_poissonKernel hG hq hz hρ1).trans ?_
+  have c := continuous_rpow_comp_circle hG hρ.le hρ1 hq
+  refine (integral_mono (g := fun t ↦ ((1 - a) ^ 2)⁻¹ * ‖G (ρ * AddCircle.toCircle t)‖ ^ q)
+    ((continuous_poissonKernel_toCircle (hzρ.trans_lt ha)).mul c).integrable_of_compactSpace
+    (c.integrable_of_compactSpace.const_mul _) fun t ↦
+      mul_le_mul_of_nonneg_right (poissonKernel_le_of_norm_le hzρ ha t)
+        (Real.rpow_nonneg (norm_nonneg _) _)).trans ?_
+  rw [integral_const_mul, ← circleAverage_zero_eq_integral (fun z ↦ ‖G z‖ ^ q)]
+  exact mul_le_mul_of_nonneg_left (hC ρ ⟨hρ.le, hρ1⟩) (inv_nonneg.2 (sq_nonneg _))
+
+/-- A continuous function on the circle, transported to the unit circle of the plane. -/
+private theorem exists_continuousOn_sphere_eq (g : C(UnitAddCircle, ℂ)) :
+    ∃ G : ℂ → ℂ, ContinuousOn G (sphere 0 1) ∧
+      ∀ t : UnitAddCircle, G (AddCircle.toCircle t) = g t := by
+  classical
+  let e : UnitAddCircle ≃ₜ Circle := AddCircle.homeomorphCircle one_ne_zero
+  have hmem : ∀ z ∈ sphere (0 : ℂ) 1, z ∈ Submonoid.unitSphere ℂ := fun z hz ↦ hz
+  let G : ℂ → ℂ := fun z ↦ if h : z ∈ sphere (0 : ℂ) 1 then g (e.symm ⟨z, hmem z h⟩) else 0
+  refine ⟨G, ?_, fun t ↦ ?_⟩
+  · rw [continuousOn_iff_continuous_domRestrict]
+    have : (sphere (0 : ℂ) 1).domRestrict G
+        = fun z : sphere (0 : ℂ) 1 ↦ g (e.symm ⟨z.val, hmem z.val z.property⟩) :=
+      funext fun z ↦ dite_eq_left z.property
+    rw [this]
+    exact g.continuous.comp (e.symm.continuous.comp
+      (continuous_subtypeVal.subtype_mk fun z ↦ hmem z.val z.property))
+  · have ht : (AddCircle.toCircle t : ℂ) ∈ sphere (0 : ℂ) 1 := by simp
+    refine (dite_eq_left ht).trans (congrArg g ?_)
+    refine (congrArg e.symm ?_).trans (e.symm_apply_apply t)
+    exact Subtype.ext (by simp [e, AddCircle.homeomorphCircle_apply])
 
 /-- A continuous function on the circle without negative Fourier coefficients is the boundary
 function of an element of `H²` with a continuous extension to the closed disc. -/
@@ -172,50 +191,25 @@ private theorem exists_hardySpace_continuousExtension (g : C(UnitAddCircle, ℂ)
     exact hg n hn
   refine ⟨⟨_, hmem⟩, rfl, ?_⟩
   set x : HardySpace := ⟨_, hmem⟩
-  -- the boundary data, as a function on the plane
-  let e : UnitAddCircle ≃ₜ Circle := AddCircle.homeomorphCircle one_ne_zero
-  have hmemC : ∀ z ∈ sphere (0 : ℂ) 1, z ∈ Submonoid.unitSphere ℂ := fun z hz ↦ hz
-  classical
-  let G₀ : ℂ → ℂ := fun z ↦ if h : z ∈ sphere (0 : ℂ) 1 then g (e.symm ⟨z, hmemC z h⟩) else 0
-  have hG₀ : ContinuousOn G₀ (sphere 0 1) := by
-    rw [continuousOn_iff_continuous_domRestrict]
-    have : (sphere (0 : ℂ) 1).domRestrict G₀
-        = fun z : sphere (0 : ℂ) 1 ↦ g (e.symm ⟨z.val, hmemC z.val z.property⟩) := by
-      funext z
-      exact dite_eq_left z.property
-    rw [this]
-    exact g.continuous.comp (e.symm.continuous.comp
-      (continuous_subtypeVal.subtype_mk fun z ↦ hmemC z.val z.property))
-  have hG₀t : ∀ t : UnitAddCircle, G₀ (AddCircle.toCircle t) = g t := by
-    intro t
-    have ht : (AddCircle.toCircle t : ℂ) ∈ sphere (0 : ℂ) 1 := by simp
-    refine (dite_eq_left ht).trans (congrArg g ?_)
-    refine (congrArg e.symm ?_).trans (e.symm_apply_apply t)
-    exact Subtype.ext (by simp [e, AddCircle.homeomorphCircle_apply])
-  have hre := continuousOn_harmonicOnNhd_poisson (g := fun z ↦ (G₀ z).re) one_pos
-    (Complex.continuous_re.comp_continuousOn hG₀)
-  have him := continuousOn_harmonicOnNhd_poisson (g := fun z ↦ (G₀ z).im) one_pos
-    (Complex.continuous_im.comp_continuousOn hG₀)
-  refine ⟨fun w ↦ (((ball 0 1).piecewise (planarPoissonIntegral (fun z ↦ (G₀ z).re) 0 1)
-      (fun z ↦ (G₀ z).re) w : ℝ) : ℂ) + Complex.I *
-      (((ball 0 1).piecewise (planarPoissonIntegral (fun z ↦ (G₀ z).im) 0 1)
-      (fun z ↦ (G₀ z).im) w : ℝ) : ℂ), ?_, ?_⟩
-  · exact (Complex.continuous_ofReal.comp_continuousOn hre.1).add
-      (continuousOn_const.mul (Complex.continuous_ofReal.comp_continuousOn him.1))
-  intro w hw
+  obtain ⟨G, hG, hGt⟩ := exists_continuousOn_sphere_eq g
+  obtain ⟨u, -, huc, -, huP⟩ := exists_harmonic_eq_integral_poissonKernel
+    (g := fun z ↦ (G z).re) one_pos (Complex.continuous_re.comp_continuousOn hG)
+  obtain ⟨v, -, hvc, -, hvP⟩ := exists_harmonic_eq_integral_poissonKernel
+    (g := fun z ↦ (G z).im) one_pos (Complex.continuous_im.comp_continuousOn hG)
+  refine ⟨fun w ↦ (u w : ℂ) + Complex.I * (v w : ℂ),
+    (Complex.continuous_ofReal.comp_continuousOn huc).add
+      (continuousOn_const.mul (Complex.continuous_ofReal.comp_continuousOn hvc)), fun w hw ↦ ?_⟩
   have hw1 : ‖w‖ < 1 := mem_ball_zero_iff.1 hw
   have hP : Continuous fun t : UnitAddCircle ↦ poissonKernel 0 w (AddCircle.toCircle t) :=
     continuous_poissonKernel_toCircle hw1
-  simp only [piecewise_eq_of_mem _ _ _ hw]
-  rw [planarPoissonIntegral_eq_integral _ one_pos, planarPoissonIntegral_eq_integral _ one_pos,
-    x.diskFunction_eq_integral_poissonKernel hw1]
-  simp only [Complex.ofReal_one, div_one, one_mul, hG₀t]
+  simp only [huP w hw, hvP w hw, x.diskFunction_eq_integral_poissonKernel hw1,
+    Complex.ofReal_one, div_one, one_mul, hGt]
   have h1 : Integrable (fun t ↦ poissonKernel 0 w (AddCircle.toCircle t) * (g t).re)
       AddCircle.haarAddCircle :=
-    integrable_of_continuous (hP.mul (Complex.continuous_re.comp g.continuous))
+    (hP.mul (Complex.continuous_re.comp g.continuous)).integrable_of_compactSpace
   have h2 : Integrable (fun t ↦ poissonKernel 0 w (AddCircle.toCircle t) * (g t).im)
       AddCircle.haarAddCircle :=
-    integrable_of_continuous (hP.mul (Complex.continuous_im.comp g.continuous))
+    (hP.mul (Complex.continuous_im.comp g.continuous)).integrable_of_compactSpace
   rw [← integral_complex_ofReal, ← integral_complex_ofReal, ← integral_const_mul,
     ← integral_add h1.ofReal (h2.ofReal.const_mul _)]
   refine integral_congr_ae ?_
@@ -234,7 +228,8 @@ private theorem tendsto_measureReal_norm_le (hΘ : IsInner Θ) {η : ℝ} (hη :
   set E : ℝ → Set UnitAddCircle := fun ρ ↦ {t | ‖Θ (ρ * AddCircle.toCircle t)‖ ≤ η}
   have hρ : ∀ᶠ ρ : ℝ in 𝓝[<] 1, ρ ∈ Ioo (0 : ℝ) 1 := Ioo_mem_nhdsLT zero_lt_one
   have hEm : ∀ ρ ∈ Ioo (0 : ℝ) 1, MeasurableSet (E ρ) := fun ρ h ↦
-    (isClosed_le (continuous_comp_circle hΘ.differentiableOn h.1.le h.2).norm
+    (isClosed_le (continuous_comp_circle hΘ.differentiableOn
+      (abs_lt.2 ⟨by linarith [h.1], h.2⟩)).norm
       continuous_const).measurableSet
   have h : Tendsto (fun ρ ↦ ∫ t, (E ρ).indicator (fun _ ↦ (1 : ℝ)) t ∂AddCircle.haarAddCircle)
       (𝓝[<] 1) (𝓝 (∫ _ : UnitAddCircle, (0 : ℝ) ∂AddCircle.haarAddCircle)) := by
@@ -253,6 +248,52 @@ private theorem tendsto_measureReal_norm_le (hΘ : IsInner Θ) {η : ℝ} (hη :
   filter_upwards [hρ] with ρ h
   exact integral_indicator_one (hEm ρ h)
 
+/-- Hölder's inequality with a weight:
+`∫ w f ^ q ≤ (∫ w f ^ s) ^ (q / s) * (∫ w) ^ (1 - q / s)` for `0 < q < s`. -/
+private theorem integral_mul_rpow_le_rpow_mul_rpow {α : Type*} [MeasurableSpace α]
+    {μ : Measure α} {w f : α → ℝ} (hw0 : ∀ a, 0 ≤ w a) (hf0 : ∀ a, 0 ≤ f a)
+    (hf : AEMeasurable f μ) (hw : Integrable w μ) {q s : ℝ} (hq : 0 < q) (hqs : q < s)
+    (hwf : Integrable (fun a ↦ w a * f a ^ s) μ) :
+    ∫ a, w a * f a ^ q ∂μ ≤ (∫ a, w a * f a ^ s ∂μ) ^ (q / s) * (∫ a, w a ∂μ) ^ (1 - q / s) := by
+  have hs : 0 < s := hq.trans hqs
+  have hsq : 0 < s - q := sub_pos.2 hqs
+  have hpq : (s / q).HolderConjugate (s / (s - q)) := by
+    refine Real.holderConjugate_iff.2 ⟨(one_lt_div hq).2 hqs, ?_⟩
+    rw [inv_div, inv_div]
+    field_simp
+    ring
+  have hF : ∀ a, (w a ^ (q / s) * f a ^ q) ^ (s / q) = w a * f a ^ s := fun a ↦ by
+    rw [Real.mul_rpow (Real.rpow_nonneg (hw0 a) _) (Real.rpow_nonneg (hf0 a) _),
+      ← Real.rpow_mul (hw0 a), ← Real.rpow_mul (hf0 a), mul_div_cancel₀ _ hq.ne',
+      div_mul_div_cancel₀ hs.ne', div_self hq.ne', Real.rpow_one]
+  have hG : ∀ a, (w a ^ (1 - q / s)) ^ (s / (s - q)) = w a := fun a ↦ by
+    have : (1 - q / s) * (s / (s - q)) = 1 := by
+      have := hs.ne'
+      have := hsq.ne'
+      field_simp
+    rw [← Real.rpow_mul (hw0 a), this, Real.rpow_one]
+  have hF0 : ∀ a, 0 ≤ w a ^ (q / s) * f a ^ q := fun a ↦
+    mul_nonneg (Real.rpow_nonneg (hw0 a) _) (Real.rpow_nonneg (hf0 a) _)
+  have hG0 : ∀ a, 0 ≤ w a ^ (1 - q / s) := fun a ↦ Real.rpow_nonneg (hw0 a) _
+  have hwm := hw.aemeasurable
+  have hFm : MemLp (fun a ↦ w a ^ (q / s) * f a ^ q) (ENNReal.ofReal (s / q)) μ := by
+    refine (integrable_norm_rpow_iff ((hwm.pow_const _).mul
+      (hf.pow_const _)).aestronglyMeasurable (by simpa using div_pos hs hq)
+      ENNReal.ofReal_ne_top).1 ?_
+    simpa only [Pi.mul_apply, ENNReal.toReal_ofReal (div_pos hs hq).le,
+      Real.norm_of_nonneg (hF0 _), hF]
+      using hwf
+  have hGm : MemLp (fun a ↦ w a ^ (1 - q / s)) (ENNReal.ofReal (s / (s - q))) μ := by
+    refine (integrable_norm_rpow_iff (hwm.pow_const _).aestronglyMeasurable
+      (by simpa using div_pos hs hsq) ENNReal.ofReal_ne_top).1 ?_
+    simpa only [ENNReal.toReal_ofReal (div_pos hs hsq).le, Real.norm_of_nonneg (hG0 _), hG]
+      using hw
+  have h := integral_mul_le_Lp_mul_Lq_of_nonneg hpq (ae_of_all _ hF0) (ae_of_all _ hG0) hFm hGm
+  have hFG : ∀ a, w a ^ (q / s) * f a ^ q * w a ^ (1 - q / s) = w a * f a ^ q := fun a ↦ by
+    rw [mul_right_comm, ← Real.rpow_add_of_nonneg (hw0 a) (div_nonneg hq.le hs.le)
+      (sub_nonneg.2 ((div_le_one hs).2 hqs.le)), add_sub_cancel, Real.rpow_one]
+  simpa only [hF, hG, hFG, one_div_div, sub_div, div_self hs.ne'] using h
+
 /-- The splitting of the circle of radius `ρ` according to the size of the inner function. -/
 private theorem integral_mul_rpow_le_of_eq_mul (hΘ : IsInner Θ) {F G : ℂ → ℂ}
     (hG : DifferentiableOn ℂ G (ball 0 1)) (hFG : ∀ z ∈ ball (0 : ℂ) 1, F z = Θ z * G z)
@@ -267,23 +308,26 @@ private theorem integral_mul_rpow_le_of_eq_mul (hΘ : IsInner Θ) {F G : ℂ →
   have hs : 0 < s := hq.trans hqs
   have hM : 0 ≤ M := (hw0 0).trans (hwM 0)
   have hEm : MeasurableSet E :=
-    (isClosed_le (continuous_comp_circle hΘ.differentiableOn hρ.1.le hρ.2).norm
+    (isClosed_le (continuous_comp_circle hΘ.differentiableOn
+      (abs_lt.2 ⟨by linarith [hρ.1], hρ.2⟩)).norm
       continuous_const).measurableSet
   have hGc := continuous_rpow_comp_circle hG hρ.1.le hρ.2 hq.le
+  have hGs := (continuous_rpow_comp_circle hG hρ.1.le hρ.2 hs.le).integrable_of_compactSpace
+    (μ := AddCircle.haarAddCircle)
   have hFd : DifferentiableOn ℂ F (ball 0 1) := (hΘ.differentiableOn.mul hG).congr hFG
   have hFc := continuous_rpow_comp_circle hFd hρ.1.le hρ.2 hq.le
   have h1 : Integrable (fun t ↦ w t * ‖G (ρ * AddCircle.toCircle t)‖ ^ q)
-      AddCircle.haarAddCircle := integrable_of_continuous (hw.mul hGc)
+      AddCircle.haarAddCircle := (hw.mul hGc).integrable_of_compactSpace
   have h2 : Integrable (fun t ↦ (η ^ q)⁻¹ * (w t * ‖F (ρ * AddCircle.toCircle t)‖ ^ q))
-      AddCircle.haarAddCircle := (integrable_of_continuous (hw.mul hFc)).const_mul _
+      AddCircle.haarAddCircle := (hw.mul hFc).integrable_of_compactSpace.const_mul _
   have h3 : Integrable (E.indicator fun t ↦ ‖G (ρ * AddCircle.toCircle t)‖ ^ q)
-      AddCircle.haarAddCircle := (integrable_of_continuous hGc).indicator hEm
+      AddCircle.haarAddCircle := hGc.integrable_of_compactSpace.indicator hEm
   have hpt : ∀ t, w t * ‖G (ρ * AddCircle.toCircle t)‖ ^ q
       ≤ (η ^ q)⁻¹ * (w t * ‖F (ρ * AddCircle.toCircle t)‖ ^ q)
         + M * E.indicator (fun t ↦ ‖G (ρ * AddCircle.toCircle t)‖ ^ q) t := by
     intro t
     have hz : (ρ : ℂ) * AddCircle.toCircle t ∈ ball (0 : ℂ) 1 := by
-      rw [mem_ball_zero_iff, toCircle_mul_norm hρ.1.le]
+      rw [mem_ball_zero_iff, norm_ofReal_mul_toCircle hρ.1.le]
       exact hρ.2
     have hηq : 0 < η ^ q := Real.rpow_pos_of_pos hη q
     have hF0 : 0 ≤ (η ^ q)⁻¹ * (w t * ‖F (ρ * AddCircle.toCircle t)‖ ^ q) :=
@@ -304,47 +348,25 @@ private theorem integral_mul_rpow_le_of_eq_mul (hΘ : IsInner Θ) {F G : ℂ →
       exact mul_le_mul_of_nonneg_left hle (hw0 t)
   have hH : ∫ t, E.indicator (fun t ↦ ‖G (ρ * AddCircle.toCircle t)‖ ^ q) t
       ∂AddCircle.haarAddCircle ≤ B ^ (q / s) * AddCircle.haarAddCircle.real E ^ (1 - q / s) := by
-    have hpq : (s / q).HolderConjugate (s / (s - q)) := by
-      refine Real.holderConjugate_iff.2 ⟨(one_lt_div hq).2 hqs, ?_⟩
-      have := hs.ne'
-      rw [inv_div, inv_div]
-      field_simp
-      ring
-    have hmemf : MemLp (fun t : UnitAddCircle ↦ ‖G (ρ * AddCircle.toCircle t)‖ ^ q)
-        (ENNReal.ofReal (s / q)) AddCircle.haarAddCircle :=
-      hGc.memLp_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
-    have hmemg : MemLp (E.indicator fun _ ↦ (1 : ℝ))
-        (ENNReal.ofReal (s / (s - q))) AddCircle.haarAddCircle :=
-      (memLp_const 1).indicator hEm.nullMeasurableSet
-    have h := integral_mul_le_Lp_mul_Lq_of_nonneg hpq
-      (ae_of_all _ fun t ↦ Real.rpow_nonneg (norm_nonneg _) _)
-      (ae_of_all _ fun t ↦ indicator_nonneg (fun _ _ ↦ zero_le_one) t) hmemf hmemg
-    have e1 : ∀ t : UnitAddCircle, (‖G (ρ * AddCircle.toCircle t)‖ ^ q) ^ (s / q)
-        = ‖G (ρ * AddCircle.toCircle t)‖ ^ s := fun t ↦ by
-      rw [← Real.rpow_mul (norm_nonneg _), mul_div_cancel₀ _ hq.ne']
-    have e2 : ∀ t : UnitAddCircle, (E.indicator (fun _ ↦ (1 : ℝ)) t) ^ (s / (s - q))
-        = E.indicator (fun _ ↦ (1 : ℝ)) t := fun t ↦ by
-      by_cases ht : t ∈ E
-      · rw [indicator_of_mem ht, Real.one_rpow]
-      · rw [indicator_of_notMem ht, Real.zero_rpow (div_pos hs (sub_pos.2 hqs)).ne']
-    have e3 : ∀ t : UnitAddCircle, ‖G (ρ * AddCircle.toCircle t)‖ ^ q
-        * E.indicator (fun _ ↦ (1 : ℝ)) t
-        = E.indicator (fun t ↦ ‖G (ρ * AddCircle.toCircle t)‖ ^ q) t := fun t ↦ by
-      by_cases ht : t ∈ E
-      · rw [indicator_of_mem ht, indicator_of_mem ht, mul_one]
-      · rw [indicator_of_notMem ht, indicator_of_notMem ht, mul_zero]
-    have e4 : ∫ t, E.indicator (fun _ ↦ (1 : ℝ)) t ∂AddCircle.haarAddCircle
-        = AddCircle.haarAddCircle.real E := integral_indicator_one hEm
-    have e5 : 1 / (s / q) = q / s := one_div_div _ _
-    have e6 : 1 / (s / (s - q)) = 1 - q / s := by
-      rw [one_div_div, sub_div, div_self hs.ne']
-    simp only [e1, e2, e3, e4, e5, e6] at h
-    refine h.trans (mul_le_mul_of_nonneg_right ?_
-      (Real.rpow_nonneg measureReal_nonneg _))
-    rw [← circleAverage_zero_eq_integral (fun z ↦ ‖G z‖ ^ s)]
-    rw [circleAverage_zero_eq_integral] at hB ⊢
-    exact Real.rpow_le_rpow (integral_nonneg fun t ↦ Real.rpow_nonneg (norm_nonneg _) _) hB
-      (div_nonneg hq.le hs.le)
+    set χ : UnitAddCircle → ℝ := E.indicator fun _ ↦ 1 with hχ
+    have hind : ∀ (r : ℝ) t, χ t * ‖G (ρ * AddCircle.toCircle t)‖ ^ r
+        = E.indicator (fun t ↦ ‖G (ρ * AddCircle.toCircle t)‖ ^ r) t := fun r t ↦ by
+      by_cases ht : t ∈ E <;> simp [hχ, ht]
+    have h := integral_mul_rpow_le_rpow_mul_rpow (μ := AddCircle.haarAddCircle) (w := χ)
+      (f := fun t ↦ ‖G (ρ * AddCircle.toCircle t)‖)
+      (fun t ↦ indicator_nonneg (fun _ _ ↦ zero_le_one) t) (fun _ ↦ norm_nonneg _)
+      (continuous_comp_circle hG (abs_lt.2 ⟨by linarith [hρ.1], hρ.2⟩)).norm.aemeasurable
+      ((integrable_const 1).indicator hEm) hq hqs
+      (by simpa only [hind] using hGs.indicator hEm)
+    have hm : ∫ t, χ t ∂AddCircle.haarAddCircle = AddCircle.haarAddCircle.real E :=
+      integral_indicator_one hEm
+    simp only [hm, hind] at h
+    refine h.trans (mul_le_mul_of_nonneg_right ?_ (Real.rpow_nonneg measureReal_nonneg _))
+    refine Real.rpow_le_rpow (integral_nonneg fun t ↦
+      indicator_nonneg (fun _ _ ↦ Real.rpow_nonneg (norm_nonneg _) _) t) ?_ (div_nonneg hq.le hs.le)
+    rw [circleAverage_zero_eq_integral] at hB
+    exact (integral_mono (hGs.indicator hEm) hGs fun t ↦
+      indicator_le_self' (fun _ _ ↦ Real.rpow_nonneg (norm_nonneg _) _) t).trans hB
   refine (integral_mono h1 (h2.add (h3.const_mul M)) hpt).trans ?_
   simp only [Pi.add_apply]
   rw [integral_add h2 (h3.const_mul M), integral_const_mul, integral_const_mul]
@@ -359,20 +381,133 @@ private theorem tendsto_splitting_error (hΘ : IsInner Θ) {η : ℝ} (hη : η 
   rw [Real.zero_rpow ha.ne'] at h
   simpa only [mul_zero] using (h.const_mul B).const_mul M
 
-/-- The Poisson bound and the splitting: the estimate at the heart of Smirnov's theorem. -/
-private theorem norm_sq_le_poissonMajorant_of_eq_mul (hΘ : IsInner Θ) {φ : HardySpace}
+/-- The radial functions of `φ ∈ H²` converge to the boundary function in `L²`. -/
+private theorem tendsto_integral_norm_sq_diskFunction_sub (φ : HardySpace) :
+    Tendsto (fun ρ : ℝ ↦ ∫ t, ‖φ.diskFunction (ρ * AddCircle.toCircle t)
+        - (φ : Lp ℂ 2 (AddCircle.haarAddCircle (T := 1))) t‖ ^ 2 ∂AddCircle.haarAddCircle)
+      (𝓝[<] 1) (𝓝 0) := by
+  have h := ((ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp
+    φ.tendsto_eLpNorm_diskFunction_sub).pow 2
+  rw [ENNReal.toReal_zero, zero_pow two_ne_zero] at h
+  refine h.congr' ?_
+  filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with ρ hρ
+  have hmem : MemLp (fun t : UnitAddCircle ↦ φ.diskFunction (ρ * AddCircle.toCircle t)
+      - (φ : Lp ℂ 2 (AddCircle.haarAddCircle (T := 1))) t) 2 AddCircle.haarAddCircle :=
+    ((continuous_comp_circle φ.differentiableOn_diskFunction
+      (abs_lt.2 ⟨by linarith [hρ.1], hρ.2⟩)).memLp_of_hasCompactSupport
+        (HasCompactSupport.of_compactSpace _)).sub (Lp.memLp _)
+  have h2 := hmem.eLpNorm_eq_integral_rpow_norm two_ne_zero ENNReal.ofNat_ne_top
+  have h0 : 0 ≤ ∫ t, ‖φ.diskFunction (ρ * AddCircle.toCircle t)
+      - (φ : Lp ℂ 2 (AddCircle.haarAddCircle (T := 1))) t‖ ^ 2 ∂AddCircle.haarAddCircle :=
+    integral_nonneg fun t ↦ sq_nonneg _
+  simp only [ENNReal.toReal_ofNat, Real.rpow_two] at h2
+  rw [Function.comp_apply, h2, ENNReal.toReal_ofReal (Real.rpow_nonneg h0 _), ← Real.rpow_two,
+    ← Real.rpow_mul h0, inv_mul_cancel₀ two_ne_zero, Real.rpow_one]
+
+/-- The Poisson integrals of `|φ|²` at the points `z / ρ` tend to the one at `z`. -/
+private theorem tendsto_integral_poissonKernel_div_mul (φ : HardySpace) {z : ℂ} (hz : ‖z‖ < 1) :
+    Tendsto (fun ρ : ℝ ↦ ∫ t : UnitAddCircle, poissonKernel 0 (z / ρ) (AddCircle.toCircle t)
+        * ‖(φ : Lp ℂ 2 (AddCircle.haarAddCircle (T := 1))) t‖ ^ 2 ∂AddCircle.haarAddCircle)
+      (𝓝[<] 1) (𝓝 (φ.poissonMajorant z)) := by
+  set f : UnitAddCircle → ℂ := ⇑(φ : Lp ℂ 2 (AddCircle.haarAddCircle (T := 1)))
+  set P : ℝ → UnitAddCircle → ℝ :=
+    fun ρ t ↦ poissonKernel 0 (z / ρ) (AddCircle.toCircle t)
+  obtain ⟨ρ₀, hzρ₀, hρ₀1⟩ := exists_between hz
+  have hρ₀0 : 0 < ρ₀ := (norm_nonneg _).trans_lt hzρ₀
+  have ha1 : ‖z‖ / ρ₀ < 1 := (div_lt_one hρ₀0).2 hzρ₀
+  have hzρ : ∀ ρ ∈ Ioo ρ₀ 1, ‖z / (ρ : ℂ)‖ ≤ ‖z‖ / ρ₀ := fun ρ hρ ↦ by
+    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg (hρ₀0.trans hρ.1).le]
+    exact div_le_div_of_nonneg_left (norm_nonneg _) hρ₀0 hρ.1.le
+  have hev : ∀ᶠ ρ : ℝ in 𝓝[<] 1, ρ ∈ Ioo ρ₀ 1 := Ioo_mem_nhdsLT hρ₀1
+  have hf2 : Integrable (fun t ↦ ‖f t‖ ^ 2) AddCircle.haarAddCircle :=
+    (Lp.memLp _).integrable_norm_pow two_ne_zero
+  rw [HardySpace.poissonMajorant_def]
+  refine tendsto_integral_filter_of_dominated_convergence
+    (fun t ↦ ((1 - ‖z‖ / ρ₀) ^ 2)⁻¹ * ‖f t‖ ^ 2) ?_ ?_ (hf2.const_mul _)
+    (ae_of_all _ fun t ↦ Tendsto.mul_const _ ?_)
+  · filter_upwards [hev] with ρ hρ
+    exact (continuous_poissonKernel_toCircle
+      ((hzρ ρ hρ).trans_lt ha1)).aestronglyMeasurable.mul hf2.aestronglyMeasurable
+  · filter_upwards [hev] with ρ hρ
+    refine ae_of_all _ fun t ↦ ?_
+    have h0 : 0 ≤ P ρ t := poissonKernel_nonneg (by simpa using ((hzρ ρ hρ).trans_lt ha1).le)
+    rw [Real.norm_of_nonneg (mul_nonneg h0 (sq_nonneg _))]
+    exact mul_le_mul_of_nonneg_right (poissonKernel_le_of_norm_le (hzρ ρ hρ) ha1 t) (sq_nonneg _)
+  · have hc : ContinuousAt (fun ρ : ℝ ↦ poissonKernel 0 (z / ρ) (AddCircle.toCircle t)) 1 := by
+      simp only [poissonKernel_def, sub_zero]
+      have hdiv : ContinuousAt (fun ρ : ℝ ↦ z / (ρ : ℂ)) 1 :=
+        continuousAt_const.div Complex.continuous_ofReal.continuousAt (by simp)
+      refine ContinuousAt.div (continuousAt_const.sub (hdiv.norm.pow 2))
+        ((continuousAt_const.sub hdiv).norm.pow 2) (pow_ne_zero 2 ?_)
+      rw [Complex.ofReal_one, div_one, norm_ne_zero_iff, sub_ne_zero]
+      intro h'
+      rw [← h', Circle.norm_coe] at hz
+      exact lt_irrefl _ hz
+    have := hc.tendsto.mono_left (nhdsWithin_le_nhds (s := Iio 1))
+    simpa only [Complex.ofReal_one, div_one] using this
+
+/-- Replacing `f` by `g` in a weighted `L²` norm, with a bounded weight. -/
+private theorem integral_mul_norm_sq_le {α : Type*} [MeasurableSpace α] {μ : Measure α}
+    {w : α → ℝ} {f g : α → ℂ} {M x : ℝ} (hw : AEStronglyMeasurable w μ) (hw0 : ∀ a, 0 ≤ w a)
+    (hwM : ∀ a, w a ≤ M) (hf : MemLp f 2 μ) (hg : MemLp g 2 μ) (hx : 0 < x) :
+    ∫ a, w a * ‖g a‖ ^ 2 ∂μ
+      ≤ (1 + x) * (∫ a, w a * ‖f a‖ ^ 2 ∂μ) + (1 + x⁻¹) * M * ∫ a, ‖g a - f a‖ ^ 2 ∂μ := by
+  have hbdd : ∀ᵐ a ∂μ, ‖w a‖ ≤ M := ae_of_all _ fun a ↦ by
+    rw [Real.norm_of_nonneg (hw0 a)]
+    exact hwM a
+  have i0 : Integrable (fun a ↦ w a * ‖g a‖ ^ 2) μ :=
+    (hg.integrable_norm_pow two_ne_zero).bdd_mul hw hbdd
+  have i1 : Integrable (fun a ↦ w a * ‖f a‖ ^ 2) μ :=
+    (hf.integrable_norm_pow two_ne_zero).bdd_mul hw hbdd
+  have i2 : Integrable (fun a ↦ ‖g a - f a‖ ^ 2) μ := (hg.sub hf).integrable_norm_pow two_ne_zero
+  rw [← integral_const_mul, ← integral_const_mul, ← integral_add (i1.const_mul _)
+    (i2.const_mul _)]
+  refine integral_mono i0 ((i1.const_mul _).add (i2.const_mul _)) fun a ↦ ?_
+  have hxi : 0 ≤ x⁻¹ := inv_nonneg.2 hx.le
+  have htri : ‖g a‖ ≤ ‖f a‖ + ‖g a - f a‖ := by
+    simpa only [add_sub_cancel] using norm_add_le (f a) (g a - f a)
+  have hsq : ‖g a‖ ^ 2 ≤ (1 + x) * ‖f a‖ ^ 2 + (1 + x⁻¹) * ‖g a - f a‖ ^ 2 := by
+    refine (pow_le_pow_left₀ (norm_nonneg _) htri 2).trans ?_
+    linarith [two_mul_le_add_mul_sq (a := ‖f a‖) (b := ‖g a - f a‖) hx]
+  refine (mul_le_mul_of_nonneg_left hsq (hw0 a)).trans ?_
+  have hle := mul_le_mul_of_nonneg_right (hwM a)
+    (mul_nonneg (add_nonneg zero_le_one hxi) (sq_nonneg ‖g a - f a‖))
+  linarith
+
+/-- **Jensen's inequality** for the Poisson measure: the mean of `|u| ^ (1 / 2)` is at most the
+fourth root of the mean of `|u| ^ 2`. -/
+private theorem integral_poissonKernel_mul_rpow_le {w : ℂ} (hw : ‖w‖ < 1) {u : UnitAddCircle → ℂ}
+    (hu : Continuous u) :
+    ∫ t, poissonKernel 0 w (AddCircle.toCircle t) * ‖u t‖ ^ (1 / 2 : ℝ) ∂AddCircle.haarAddCircle
+      ≤ (∫ t, poissonKernel 0 w (AddCircle.toCircle t) * ‖u t‖ ^ 2 ∂AddCircle.haarAddCircle)
+        ^ (1 / 4 : ℝ) := by
+  have hP : Continuous fun t : UnitAddCircle ↦ poissonKernel 0 w (AddCircle.toCircle t) :=
+    continuous_poissonKernel_toCircle hw
+  have h := integral_mul_rpow_le_rpow_mul_rpow (μ := AddCircle.haarAddCircle)
+    (w := fun t : UnitAddCircle ↦ poissonKernel 0 w (AddCircle.toCircle t))
+    (f := fun t ↦ ‖u t‖)
+    (fun t ↦ poissonKernel_nonneg (by simpa using hw.le)) (fun _ ↦ norm_nonneg _)
+    hu.norm.aemeasurable hP.integrable_of_compactSpace (q := 1 / 2) (s := 2) (by norm_num)
+    (by norm_num) (by
+      simp only [Real.rpow_two]
+      exact (hP.mul (hu.norm.pow 2)).integrable_of_compactSpace)
+  simp only [Real.rpow_two, integral_poissonKernel_toCircle hw, Real.one_rpow, mul_one] at h
+  norm_num only at h ⊢
+  exact h
+
+/-- The estimate of Smirnov's theorem before the limit in the level of the splitting: for
+`0 < x < 1`, `|G z| ^ (1 / 2) ≤ (1 - x) ^ (-1 / 2) ((1 + x) P[|φ|²](z)) ^ (1 / 4)`. -/
+private theorem norm_rpow_le_of_eq_mul_of_mem_Ioo (hΘ : IsInner Θ) {φ : HardySpace}
     {G : ℂ → ℂ} (hG : InHardyBelowOne G)
-    (h : ∀ z ∈ ball (0 : ℂ) 1, φ.diskFunction z = Θ z * G z) {z : ℂ} (hz : ‖z‖ < 1) :
-    ‖G z‖ ^ 2 ≤ φ.poissonMajorant z := by
+    (h : ∀ z ∈ ball (0 : ℂ) 1, φ.diskFunction z = Θ z * G z) {z : ℂ} (hz : ‖z‖ < 1) {x : ℝ}
+    (hx : x ∈ Ioo (0 : ℝ) 1) :
+    ‖G z‖ ^ (1 / 2 : ℝ)
+      ≤ ((1 - x) ^ (1 / 2 : ℝ))⁻¹ * ((1 + x) * φ.poissonMajorant z) ^ (1 / 4 : ℝ) := by
   obtain ⟨B, hB⟩ := hG.2 (3 / 4) ⟨by norm_num, by norm_num⟩
   set f : UnitAddCircle → ℂ := ⇑(φ : Lp ℂ 2 (AddCircle.haarAddCircle (T := 1)))
   set φρ : ℝ → UnitAddCircle → ℂ := fun ρ t ↦ φ.diskFunction (ρ * AddCircle.toCircle t)
-  set P : ℝ → UnitAddCircle → ℝ :=
-    fun ρ t ↦ poissonKernel 0 (z / ρ) (AddCircle.toCircle t)
-  set ρ₀ := (1 + ‖z‖) / 2 with hρ₀
-  have hρ₀0 : 0 < ρ₀ := by positivity
-  have hρ₀1 : ρ₀ < 1 := by rw [hρ₀]; linarith
-  have hzρ₀ : ‖z‖ < ρ₀ := by rw [hρ₀]; linarith
+  obtain ⟨ρ₀, hzρ₀, hρ₀1⟩ := exists_between hz
+  have hρ₀0 : 0 < ρ₀ := (norm_nonneg _).trans_lt hzρ₀
   set a := ‖z‖ / ρ₀
   have ha1 : a < 1 := (div_lt_one hρ₀0).2 hzρ₀
   set M := ((1 - a) ^ 2)⁻¹
@@ -381,148 +516,46 @@ private theorem norm_sq_le_poissonMajorant_of_eq_mul (hΘ : IsInner Θ) {φ : Ha
     intro ρ hρ
     rw [norm_div, Complex.norm_real, Real.norm_of_nonneg (hρ₀0.trans hρ.1).le]
     exact div_le_div_of_nonneg_left (norm_nonneg _) hρ₀0 hρ.1.le
-  have hPc : ∀ ρ ∈ Ioo ρ₀ 1, Continuous (P ρ) := fun ρ hρ ↦
-    continuous_poissonKernel_toCircle ((hzρ ρ hρ).trans_lt ha1)
-  have hP0 : ∀ ρ ∈ Ioo ρ₀ 1, ∀ t, 0 ≤ P ρ t := fun ρ hρ t ↦
-    poissonKernel_nonneg (by simpa using ((hzρ ρ hρ).trans_lt ha1).le)
-  have hPM : ∀ ρ ∈ Ioo ρ₀ 1, ∀ t, P ρ t ≤ M := fun ρ hρ t ↦
-    poissonKernel_le_of_norm_le (hzρ ρ hρ) ha1 t
-  have hfmem : MemLp f 2 AddCircle.haarAddCircle := Lp.memLp _
-  have hf2 : Integrable (fun t ↦ ‖f t‖ ^ 2) AddCircle.haarAddCircle :=
-    hfmem.integrable_norm_pow two_ne_zero
-  have hφc : ∀ ρ ∈ Ioo ρ₀ 1, Continuous (φρ ρ) := fun ρ hρ ↦
-    continuous_comp_circle φ.differentiableOn_diskFunction (hρ₀0.trans hρ.1).le hρ.2
-  have hdmem : ∀ ρ ∈ Ioo ρ₀ 1, MemLp (fun t ↦ φρ ρ t - f t) 2 AddCircle.haarAddCircle :=
-    fun ρ hρ ↦ ((hφc ρ hρ).memLp_of_hasCompactSupport
-      (HasCompactSupport.of_compactSpace _)).sub hfmem
-  -- the distance in `L²` between `φ_ρ` and `φ`
-  have hδ : Tendsto (fun ρ ↦ ∫ t, ‖φρ ρ t - f t‖ ^ 2 ∂AddCircle.haarAddCircle) (𝓝[<] 1)
-      (𝓝 0) := by
-    have h1 := (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp
-      φ.tendsto_eLpNorm_diskFunction_sub
-    have h2 := h1.pow 2
-    rw [ENNReal.toReal_zero, zero_pow two_ne_zero] at h2
-    refine h2.congr' ?_
-    filter_upwards [hev] with ρ hρ
-    have h3 := (hdmem ρ hρ).eLpNorm_eq_integral_rpow_norm two_ne_zero ENNReal.ofNat_ne_top
-    have h4 : 0 ≤ ∫ t, ‖φρ ρ t - f t‖ ^ 2 ∂AddCircle.haarAddCircle :=
-      integral_nonneg fun t ↦ sq_nonneg _
-    simp only [ENNReal.toReal_ofNat, Real.rpow_two] at h3
-    change (eLpNorm (fun t ↦ φρ ρ t - f t) 2 AddCircle.haarAddCircle).toReal ^ 2 = _
-    rw [h3, ENNReal.toReal_ofReal (Real.rpow_nonneg h4 _), ← Real.rpow_two,
-      ← Real.rpow_mul h4, inv_mul_cancel₀ two_ne_zero, Real.rpow_one]
-  -- the Poisson integral of `|φ|²` on the radius `z / ρ`
-  have hlim : Tendsto (fun ρ ↦ ∫ t, P ρ t * ‖f t‖ ^ 2 ∂AddCircle.haarAddCircle) (𝓝[<] 1)
-      (𝓝 (φ.poissonMajorant z)) := by
-    rw [HardySpace.poissonMajorant_def]
-    refine tendsto_integral_filter_of_dominated_convergence (fun t ↦ M * ‖f t‖ ^ 2) ?_ ?_
-      (hf2.const_mul M) (ae_of_all _ fun t ↦ Tendsto.mul_const _ ?_)
-    · filter_upwards [hev] with ρ hρ
-      exact (hPc ρ hρ).aestronglyMeasurable.mul hf2.aestronglyMeasurable
-    · filter_upwards [hev] with ρ hρ
-      refine ae_of_all _ fun t ↦ ?_
-      rw [Real.norm_of_nonneg (mul_nonneg (hP0 ρ hρ t) (sq_nonneg _))]
-      exact mul_le_mul_of_nonneg_right (hPM ρ hρ t) (sq_nonneg _)
-    · have hc : ContinuousAt (fun ρ : ℝ ↦ poissonKernel 0 (z / ρ) (AddCircle.toCircle t)) 1 := by
-        simp only [poissonKernel_def, sub_zero]
-        have hdiv : ContinuousAt (fun ρ : ℝ ↦ z / (ρ : ℂ)) 1 :=
-          continuousAt_const.div Complex.continuous_ofReal.continuousAt (by simp)
-        refine ContinuousAt.div (continuousAt_const.sub (hdiv.norm.pow 2))
-          ((continuousAt_const.sub hdiv).norm.pow 2) (pow_ne_zero 2 ?_)
-        rw [Complex.ofReal_one, div_one, norm_ne_zero_iff, sub_ne_zero]
-        intro h'
-        rw [← h', Circle.norm_coe] at hz
-        exact lt_irrefl _ hz
-      have := hc.tendsto.mono_left (nhdsWithin_le_nhds (s := Iio 1))
-      simpa only [Complex.ofReal_one, div_one] using this
-  -- the main estimate
-  have hmain : ∀ x ∈ Ioo (0 : ℝ) 1,
-      ‖G z‖ ^ (1 / 2 : ℝ) ≤ ((1 - x) ^ (1 / 2 : ℝ))⁻¹
-        * ((1 + x) * φ.poissonMajorant z) ^ (1 / 4 : ℝ) := by
-    intro x hx
-    set η := 1 - x with hη
-    have hη0 : 0 < η := by rw [hη]; linarith [hx.2]
-    have hη1 : η < 1 := by rw [hη]; linarith [hx.1]
-    have h1 := (hlim.const_mul (1 + x)).add (hδ.const_mul ((1 + x⁻¹) * M))
-    rw [mul_zero, add_zero] at h1
-    have h2 := ((h1.rpow_const (p := 1 / 4) (Or.inr (by norm_num))).const_mul
-      (η ^ (1 / 2 : ℝ))⁻¹).add
-      (tendsto_splitting_error hΘ hη1 M (B ^ ((1 / 2 : ℝ) / (3 / 4)))
-        (a := 1 - (1 / 2 : ℝ) / (3 / 4)) (by norm_num))
-    rw [add_zero] at h2
-    refine ge_of_tendsto h2 ?_
-    filter_upwards [hev] with ρ hρ
-    have hρ0 : 0 < ρ := hρ₀0.trans hρ.1
-    have hρI : ρ ∈ Ioo (0 : ℝ) 1 := ⟨hρ0, hρ.2⟩
-    refine (norm_rpow_le_integral_poissonKernel hG.1 (by norm_num)
-      (hzρ₀.trans hρ.1) hρ.2).trans ?_
-    refine (integral_mul_rpow_le_of_eq_mul hΘ hG.1 h (q := 1 / 2) (s := 3 / 4) (η := η)
-      (by norm_num) (by norm_num) hη0 hρI (hB ρ ⟨hρ0.le, hρ.2⟩) (hPc ρ hρ) (hP0 ρ hρ)
-      (hPM ρ hρ)).trans (add_le_add (mul_le_mul_of_nonneg_left ?_
-        (inv_nonneg.2 (Real.rpow_nonneg hη0.le _))) le_rfl)
-    -- Jensen
-    have hφ2 : Continuous fun t ↦ P ρ t * ‖φρ ρ t‖ ^ 2 :=
-      (hPc ρ hρ).mul ((hφc ρ hρ).norm.pow 2)
-    have hJ : ∫ t, P ρ t * ‖φρ ρ t‖ ^ (1 / 2 : ℝ) ∂AddCircle.haarAddCircle
-        ≤ (∫ t, P ρ t * ‖φρ ρ t‖ ^ 2 ∂AddCircle.haarAddCircle) ^ (1 / 4 : ℝ) := by
-      have hpq : (4 / 3 : ℝ).HolderConjugate 4 :=
-        Real.holderConjugate_iff.2 ⟨by norm_num, by norm_num⟩
-      have c1 : Continuous fun t ↦ P ρ t ^ (3 / 4 : ℝ) :=
-        (hPc ρ hρ).rpow_const fun _ ↦ Or.inr (by norm_num)
-      have c2 : Continuous fun t ↦ P ρ t ^ (1 / 4 : ℝ) * ‖φρ ρ t‖ ^ (1 / 2 : ℝ) :=
-        ((hPc ρ hρ).rpow_const fun _ ↦ Or.inr (by norm_num)).mul
-          ((hφc ρ hρ).norm.rpow_const fun _ ↦ Or.inr (by norm_num))
-      have h := integral_mul_le_Lp_mul_Lq_of_nonneg (μ := AddCircle.haarAddCircle) hpq
-        (ae_of_all _ fun t ↦ Real.rpow_nonneg (hP0 ρ hρ t) _)
-        (ae_of_all _ fun t ↦ mul_nonneg (Real.rpow_nonneg (hP0 ρ hρ t) _)
-          (Real.rpow_nonneg (norm_nonneg _) _))
-        (c1.memLp_of_hasCompactSupport (HasCompactSupport.of_compactSpace _))
-        (c2.memLp_of_hasCompactSupport (HasCompactSupport.of_compactSpace _))
-      have e1 : ∀ t, P ρ t ^ (3 / 4 : ℝ) * (P ρ t ^ (1 / 4 : ℝ) * ‖φρ ρ t‖ ^ (1 / 2 : ℝ))
-          = P ρ t * ‖φρ ρ t‖ ^ (1 / 2 : ℝ) := fun t ↦ by
-        rw [← mul_assoc, ← Real.rpow_add_of_nonneg (hP0 ρ hρ t) (by norm_num) (by norm_num)]
-        norm_num
-      have e2 : ∀ t, (P ρ t ^ (3 / 4 : ℝ)) ^ (4 / 3 : ℝ) = P ρ t := fun t ↦ by
-        rw [← Real.rpow_mul (hP0 ρ hρ t)]
-        norm_num
-      have e3 : ∀ t, (P ρ t ^ (1 / 4 : ℝ) * ‖φρ ρ t‖ ^ (1 / 2 : ℝ)) ^ (4 : ℝ)
-          = P ρ t * ‖φρ ρ t‖ ^ 2 := fun t ↦ by
-        rw [Real.mul_rpow (Real.rpow_nonneg (hP0 ρ hρ t) _)
-          (Real.rpow_nonneg (norm_nonneg _) _), ← Real.rpow_mul (hP0 ρ hρ t),
-          ← Real.rpow_mul (norm_nonneg _), ← Real.rpow_two]
-        norm_num
-      have e4 : ∫ t, P ρ t ∂AddCircle.haarAddCircle = 1 :=
-        integral_poissonKernel_toCircle ((hzρ ρ hρ).trans_lt ha1)
-      simpa only [e1, e2, e3, e4, Real.one_rpow, one_mul] using h
-    refine hJ.trans (Real.rpow_le_rpow
-      (integral_nonneg fun t ↦ mul_nonneg (hP0 ρ hρ t) (sq_nonneg _)) ?_ (by norm_num))
-    have i1 : Integrable (fun t ↦ P ρ t * ‖f t‖ ^ 2) AddCircle.haarAddCircle :=
-      hf2.continuous_mul_of_compactSpace (hPc ρ hρ)
-    have i2 : Integrable (fun t ↦ ‖φρ ρ t - f t‖ ^ 2) AddCircle.haarAddCircle :=
-      (hdmem ρ hρ).integrable_norm_pow two_ne_zero
-    refine (integral_mono (g := fun t ↦ (1 + x) * (P ρ t * ‖f t‖ ^ 2)
-        + (1 + x⁻¹) * M * ‖φρ ρ t - f t‖ ^ 2) (integrable_of_continuous hφ2)
-      ((i1.const_mul _).add (i2.const_mul _)) fun t ↦ ?_).trans_eq ?_
-    · have hxi : 0 ≤ x⁻¹ := inv_nonneg.2 hx.1.le
-      have htri : ‖φρ ρ t‖ ≤ ‖f t‖ + ‖φρ ρ t - f t‖ := by
-        have := norm_add_le (f t) (φρ ρ t - f t)
-        rwa [add_sub_cancel] at this
-      have hsq : ‖φρ ρ t‖ ^ 2
-          ≤ (1 + x) * ‖f t‖ ^ 2 + (1 + x⁻¹) * ‖φρ ρ t - f t‖ ^ 2 := by
-        refine (pow_le_pow_left₀ (norm_nonneg _) htri 2).trans ?_
-        have h0 : 0 ≤ x⁻¹ * (x * ‖f t‖ - ‖φρ ρ t - f t‖) ^ 2 := mul_nonneg hxi (sq_nonneg _)
-        have he : x⁻¹ * (x * ‖f t‖ - ‖φρ ρ t - f t‖) ^ 2
-            = x * ‖f t‖ ^ 2 - 2 * ‖f t‖ * ‖φρ ρ t - f t‖ + x⁻¹ * ‖φρ ρ t - f t‖ ^ 2 := by
-          have := hx.1.ne'
-          field_simp
-          ring
-        linarith
-      refine (mul_le_mul_of_nonneg_left hsq (hP0 ρ hρ t)).trans ?_
-      have hle := mul_le_mul_of_nonneg_right (hPM ρ hρ t)
-        (mul_nonneg (add_nonneg zero_le_one hxi) (sq_nonneg ‖φρ ρ t - f t‖))
-      linarith
-    · rw [integral_add (i1.const_mul _) (i2.const_mul _), integral_const_mul,
-        integral_const_mul]
+  set η := 1 - x with hη
+  have hη0 : 0 < η := by rw [hη]; linarith [hx.2]
+  have hη1 : η < 1 := by rw [hη]; linarith [hx.1]
+  have h1 := ((tendsto_integral_poissonKernel_div_mul φ hz).const_mul (1 + x)).add
+    ((tendsto_integral_norm_sq_diskFunction_sub φ).const_mul ((1 + x⁻¹) * M))
+  rw [mul_zero, add_zero] at h1
+  have h2 := ((h1.rpow_const (p := 1 / 4) (Or.inr (by norm_num))).const_mul
+    (η ^ (1 / 2 : ℝ))⁻¹).add
+    (tendsto_splitting_error hΘ hη1 M (B ^ ((1 / 2 : ℝ) / (3 / 4)))
+      (a := 1 - (1 / 2 : ℝ) / (3 / 4)) (by norm_num))
+  rw [add_zero] at h2
+  refine ge_of_tendsto h2 ?_
+  filter_upwards [hev] with ρ hρ
+  have hρ0 : 0 < ρ := hρ₀0.trans hρ.1
+  have hw : ‖z / (ρ : ℂ)‖ < 1 := (hzρ ρ hρ).trans_lt ha1
+  have hP : Continuous fun t : UnitAddCircle ↦ poissonKernel 0 (z / ρ) (AddCircle.toCircle t) :=
+    continuous_poissonKernel_toCircle hw
+  have hP0 : ∀ t : UnitAddCircle, 0 ≤ poissonKernel 0 (z / ρ) (AddCircle.toCircle t) :=
+    fun t ↦ poissonKernel_nonneg (by simpa using hw.le)
+  have hPM : ∀ t : UnitAddCircle, poissonKernel 0 (z / ρ) (AddCircle.toCircle t) ≤ M :=
+    fun t ↦ poissonKernel_le_of_norm_le (hzρ ρ hρ) ha1 t
+  have hφc : Continuous (φρ ρ) :=
+    continuous_comp_circle φ.differentiableOn_diskFunction
+      (abs_lt.2 ⟨by linarith, hρ.2⟩)
+  refine (norm_rpow_le_integral_poissonKernel hG.1 (by norm_num)
+    (hzρ₀.trans hρ.1) hρ.2).trans ?_
+  refine (integral_mul_rpow_le_of_eq_mul hΘ hG.1 h (q := 1 / 2) (s := 3 / 4) (η := η)
+    (by norm_num) (by norm_num) hη0 ⟨hρ0, hρ.2⟩ (hB ρ ⟨hρ0.le, hρ.2⟩) hP hP0
+    hPM).trans (add_le_add (mul_le_mul_of_nonneg_left ?_
+      (inv_nonneg.2 (Real.rpow_nonneg hη0.le _))) le_rfl)
+  refine (integral_poissonKernel_mul_rpow_le hw hφc).trans (Real.rpow_le_rpow
+    (integral_nonneg fun t ↦ mul_nonneg (hP0 t) (sq_nonneg _)) ?_ (by norm_num))
+  exact integral_mul_norm_sq_le hP.aestronglyMeasurable hP0 hPM (Lp.memLp _)
+    (hφc.memLp_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)) hx.1
+
+/-- The Poisson bound and the splitting: the estimate at the heart of Smirnov's theorem. -/
+private theorem norm_sq_le_poissonMajorant_of_eq_mul (hΘ : IsInner Θ) {φ : HardySpace}
+    {G : ℂ → ℂ} (hG : InHardyBelowOne G)
+    (h : ∀ z ∈ ball (0 : ℂ) 1, φ.diskFunction z = Θ z * G z) {z : ℂ} (hz : ‖z‖ < 1) :
+    ‖G z‖ ^ 2 ≤ φ.poissonMajorant z := by
   have hfin : ‖G z‖ ^ (1 / 2 : ℝ) ≤ φ.poissonMajorant z ^ (1 / 4 : ℝ) := by
     have h1 : ContinuousAt (fun x : ℝ ↦ ((1 - x) ^ (1 / 2 : ℝ))⁻¹
         * ((1 + x) * φ.poissonMajorant z) ^ (1 / 4 : ℝ)) 0 := by
@@ -534,7 +567,7 @@ private theorem norm_sq_le_poissonMajorant_of_eq_mul (hΘ : IsInner Θ) {φ : Ha
     rw [sub_zero, add_zero, one_mul, Real.one_rpow, inv_one, one_mul] at h2
     refine ge_of_tendsto h2 ?_
     filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with x hx
-    exact hmain x hx
+    exact norm_rpow_le_of_eq_mul_of_mem_Ioo hΘ hG h hz hx
   have hPM0 : 0 ≤ φ.poissonMajorant z :=
     (sq_nonneg _).trans (φ.norm_sq_diskFunction_le_poissonMajorant hz)
   have h4 := pow_le_pow_left₀ (Real.rpow_nonneg (norm_nonneg _) _) hfin 4
@@ -615,8 +648,7 @@ private theorem InHardyBelowOne.add {G H : ℂ → ℂ} (hG : InHardyBelowOne G)
   have iH := circleIntegrable_norm_rpow hH.1 hq.1.le hr
   refine (Real.circleAverage_mono (circleIntegrable_norm_rpow (hG.1.add hH.1) hq.1.le hr)
     (iG.fun_add iH) fun z _ ↦ ?_).trans ?_
-  · exact (Real.rpow_le_rpow (norm_nonneg _) (norm_add_le _ _) hq.1.le).trans
-      (Real.rpow_add_le_add_rpow (norm_nonneg _) (norm_nonneg _) hq.1.le hq.2.le)
+  · exact norm_add_rpow_le_add_norm_rpow hq.1.le hq.2.le _ _
   · rw [Real.circleAverage_fun_add iG iH]
     exact add_le_add (hC r hr) (hD r hr)
 
@@ -679,6 +711,29 @@ private def cauchyMultiples (Θ : ℂ → ℂ) : Submodule ℂ (StrongDual ℂ C
     rw [cauchyTransform_of_norm_lt _ hz1] at e ⊢
     rw [smul_apply, smul_eq_mul, map_mul, e, mul_left_comm]
 
+/-- A family of holomorphic functions with uniformly bounded means of `|G| ^ (1 / 2)` is locally
+bounded. -/
+private theorem isLocallyBoundedOn_of_circleAverage_le {ι : Type*} {G : ι → ℂ → ℂ}
+    (hG : ∀ i, DifferentiableOn ℂ (G i) (ball 0 1)) {C : ℝ}
+    (hC : ∀ i, ∀ r ∈ Ico (0 : ℝ) 1, Real.circleAverage (fun z ↦ ‖G i z‖ ^ (1 / 2 : ℝ)) 0 r ≤ C) :
+    IsLocallyBoundedOn G (ball 0 1) := by
+  rw [isLocallyBoundedOn_def]
+  intro K hK hKc
+  rcases K.eq_empty_or_nonempty with rfl | hne
+  · exact ⟨0, fun _ _ h ↦ h.elim⟩
+  obtain ⟨y, hy, hmax⟩ := hKc.exists_isMaxOn hne continuous_norm.continuousOn
+  obtain ⟨ρ, hyρ, hρ1⟩ := exists_between (mem_ball_zero_iff.1 (hK hy))
+  have hρ0 : 0 < ρ := (norm_nonneg _).trans_lt hyρ
+  set a := ‖y‖ / ρ
+  have ha1 : a < 1 := (div_lt_one hρ0).2 hyρ
+  refine ⟨(((1 - a) ^ 2)⁻¹ * C) ^ 2, fun i z hz ↦ ?_⟩
+  have hzy : ‖z‖ ≤ ‖y‖ := hmax hz
+  have h1 := norm_rpow_le_of_circleAverage_le (hG i) (by norm_num) (hC i) (hzy.trans_lt hyρ) hρ1
+    (div_le_div_of_nonneg_right hzy hρ0.le) ha1
+  have h2 := pow_le_pow_left₀ (Real.rpow_nonneg (norm_nonneg _) _) h1 2
+  rwa [← Real.rpow_mul_natCast (norm_nonneg _), Nat.cast_ofNat,
+    one_div_mul_cancel two_ne_zero, Real.rpow_one] at h2
+
 /-- `cauchyMultiples Θ` is weak-star sequentially closed on the unit ball. -/
 private theorem mem_cauchyMultiples_of_tendsto (hΘ : IsInner Θ)
     (ν : ℕ → StrongDual ℂ C(UnitAddCircle, ℂ)) (L : StrongDual ℂ C(UnitAddCircle, ℂ))
@@ -693,40 +748,8 @@ private theorem mem_cauchyMultiples_of_tendsto (hΘ : IsInner Θ)
     refine (hC (ν n) r hr).trans (mul_le_of_le_one_right hC0 ?_)
     exact Real.rpow_le_one (norm_nonneg (ν n)) (hν1 n) hq.1.le
   have hloc : IsLocallyBoundedOn G (ball 0 1) := by
-    rw [isLocallyBoundedOn_def]
-    intro K hK hKc
-    rcases K.eq_empty_or_nonempty with rfl | hne
-    · exact ⟨0, fun _ _ h ↦ h.elim⟩
-    obtain ⟨y, hy, hmax⟩ := hKc.exists_isMaxOn hne continuous_norm.continuousOn
-    have hy1 : ‖y‖ < 1 := mem_ball_zero_iff.1 (hK hy)
-    set ρ := (‖y‖ + 1) / 2 with hρ
-    have hρ0 : 0 < ρ := by positivity
-    have hρ1 : ρ < 1 := by rw [hρ]; linarith
-    have hyρ : ‖y‖ < ρ := by rw [hρ]; linarith
-    set a := ‖y‖ / ρ
-    have ha1 : a < 1 := (div_lt_one hρ0).2 hyρ
     obtain ⟨C, -, hC⟩ := hbound (1 / 2) ⟨by norm_num, by norm_num⟩
-    refine ⟨(((1 - a) ^ 2)⁻¹ * C) ^ 2, fun n z hz ↦ ?_⟩
-    have hzy : ‖z‖ ≤ ‖y‖ := hmax hz
-    have hzρ : ‖z / (ρ : ℂ)‖ ≤ a := by
-      rw [norm_div, Complex.norm_real, Real.norm_of_nonneg hρ0.le]
-      exact div_le_div_of_nonneg_right hzy hρ0.le
-    have h1 : ‖G n z‖ ^ (1 / 2 : ℝ) ≤ ((1 - a) ^ 2)⁻¹ * C := by
-      refine (norm_rpow_le_integral_poissonKernel (hG n).1 (by norm_num)
-        (hzy.trans_lt hyρ) hρ1).trans ?_
-      have c := continuous_rpow_comp_circle (hG n).1 hρ0.le hρ1 (q := 1 / 2) (by norm_num)
-      refine (integral_mono (g := fun t ↦ ((1 - a) ^ 2)⁻¹
-          * ‖G n (ρ * AddCircle.toCircle t)‖ ^ (1 / 2 : ℝ))
-        (integrable_of_continuous
-          ((continuous_poissonKernel_toCircle (hzρ.trans_lt ha1)).mul c))
-        ((integrable_of_continuous c).const_mul _) fun t ↦
-        mul_le_mul_of_nonneg_right (poissonKernel_le_of_norm_le hzρ ha1 t)
-          (Real.rpow_nonneg (norm_nonneg _) _)).trans ?_
-      rw [integral_const_mul, ← circleAverage_zero_eq_integral (fun z ↦ ‖G n z‖ ^ (1 / 2 : ℝ))]
-      exact mul_le_mul_of_nonneg_left (hC n ρ ⟨hρ0.le, hρ1⟩) (inv_nonneg.2 (sq_nonneg _))
-    have h2 := pow_le_pow_left₀ (Real.rpow_nonneg (norm_nonneg _) _) h1 2
-    rwa [← Real.rpow_mul_natCast (norm_nonneg _), Nat.cast_ofNat,
-      one_div_mul_cancel two_ne_zero, Real.rpow_one] at h2
+    exact isLocallyBoundedOn_of_circleAverage_le (fun n ↦ (hG n).1) hC
   obtain ⟨σ, g, hσ, hgd, hg⟩ := montel isOpen_ball (fun n ↦ (hG n).1) hloc
   have hpt : ∀ z ∈ ball (0 : ℂ) 1, Tendsto (fun n ↦ G (σ n) z) atTop (𝓝 (g z)) :=
     fun z hz ↦ hg.tendsto_at hz
@@ -737,7 +760,7 @@ private theorem mem_cauchyMultiples_of_tendsto (hΘ : IsInner Θ)
       sphere_subset_closedBall.trans (closedBall_subset_ball hr.2)
     obtain ⟨D, hD⟩ := isLocallyBoundedOn_def.1 hloc _ hsub (isCompact_sphere _ _)
     have hmem : ∀ t : UnitAddCircle, (r : ℂ) * AddCircle.toCircle t ∈ sphere (0 : ℂ) r :=
-      fun t ↦ mem_sphere_zero_iff_norm.2 (toCircle_mul_norm hr.1 t)
+      fun t ↦ mem_sphere_zero_iff_norm.2 (norm_ofReal_mul_toCircle hr.1 t)
     have h : Tendsto (fun n ↦ Real.circleAverage (fun z ↦ ‖G (σ n) z‖ ^ q) 0 r) atTop
         (𝓝 (Real.circleAverage (fun z ↦ ‖g z‖ ^ q) 0 r)) := by
       simp only [circleAverage_zero_eq_integral]

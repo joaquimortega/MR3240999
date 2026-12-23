@@ -49,7 +49,9 @@ theorem eq_of_eqOn_diskFunction {x y : HardySpace}
   refine sub_eq_zero.1 ((x - y).eqOn_diskFunction_zero_iff.1 fun z hz ↦ ?_)
   rw [diskFunction_sub' x y (by simpa using hz), h hz, sub_self, Pi.zero_apply]
 
-private theorem continuous_comp_circle {F : ℂ → ℂ} (hF : DifferentiableOn ℂ F (ball 0 1)) {r : ℝ}
+/-- A function holomorphic in the disc is continuous on the circle of radius `r`, `|r| < 1`,
+parametrized by `UnitAddCircle`. -/
+theorem continuous_comp_circle {F : ℂ → ℂ} (hF : DifferentiableOn ℂ F (ball 0 1)) {r : ℝ}
     (hr : |r| < 1) : Continuous fun t : UnitAddCircle ↦ F (r * AddCircle.toCircle t) :=
   hF.continuousOn.comp_continuous (continuous_const.mul
     (continuous_subtypeVal.comp AddCircle.continuous_toCircle)) fun t ↦ by simpa using hr

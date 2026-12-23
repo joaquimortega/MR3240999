@@ -6,19 +6,32 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import ReverseCarleson.Defs
-public import TauCeti.Analysis.Complex.JensenFormula
 public import TauCeti.Analysis.Complex.Poisson.Integral
 public import TauCeti.Analysis.Fourier.Hardy.HarmonicMajorant
-public import TauCeti.MeasureTheory.Integral.Circle.Haar
+public import TauCeti.MeasureTheory.Integral.ContinuousMap
 public import TauCeti.Analysis.Fourier.Monomial
 public import TauCeti.MeasureTheory.Function.LocallyIntegrable
-public import AnalysisToolkit.CirclePolynomials.Hardy
 
 /-!
 # Kolmogorov's theorem for Cauchy transforms
 
 The Cauchy transform of a functional on the continuous functions of the circle is in `H^q` for
 every `q < 1`.
+
+## Main results
+
+* `cauchyTransform`, `differentiableOn_cauchyTransform`: the Cauchy transform
+  `z ↦ conj (ν (k_z))` of a functional `ν`, holomorphic in the disc.
+* `circleAverage_norm_cauchyTransform_rpow_le`: **Kolmogorov's theorem**, the means of
+  `‖C ν‖ ^ q`, `0 < q < 1`, are bounded by `C_q ‖ν‖ ^ q`.
+
+The proof smooths `ν` by Poisson kernels to a continuous density, splits the density into four
+nonnegative ones, and uses that the Cauchy integral `g` of a nonnegative density has positive real
+part, so that `‖g‖ ^ q ≤ Re (g ^ q) / cos (q π / 2)`.
+
+The paper (A. Hartmann, X. Massaneda, A. Nicolau and J. Ortega-Cerdà, *Reverse Carleson measures
+in Hardy and model spaces*) quotes Aleksandrov's density theorem; this file is one step of its
+proof.
 
 ## Implementation notes
 
@@ -144,6 +157,89 @@ private theorem differentiableOn_cauchyIntegral {v : UnitAddCircle → ℂ}
   refine (norm_integral_le_integral_norm _).trans_eq (integral_congr_ae (ae_of_all _ fun t ↦ ?_))
   simp only [AddCircle.fourier_apply, norm_smul, Circle.norm_coe, one_mul]
 
+/-- The `q`-th power of the norm is subadditive for `0 ≤ q ≤ 1`. -/
+theorem norm_add_rpow_le_add_norm_rpow {E : Type*} [SeminormedAddCommGroup E] {q : ℝ} (hq0 : 0 ≤ q)
+    (hq1 : q ≤ 1) (a b : E) : ‖a + b‖ ^ q ≤ ‖a‖ ^ q + ‖b‖ ^ q :=
+  (Real.rpow_le_rpow (norm_nonneg _) (norm_add_le _ _) hq0).trans
+    (Real.rpow_add_le_add_rpow (norm_nonneg _) (norm_nonneg _) hq0 hq1)
+
+private theorem cos_mul_pi_div_two_pos {q : ℝ} (hq : q ∈ Ioo (0 : ℝ) 1) :
+    0 < Real.cos (q * π / 2) :=
+  Real.cos_pos_of_mem_Ioo
+    ⟨by nlinarith [hq.1, Real.pi_pos], by nlinarith [hq.2, Real.pi_pos]⟩
+
+private theorem one_half_le_re_inv_one_sub {ω : ℂ} (hω : ‖ω‖ < 1) : 1 / 2 ≤ ((1 - ω)⁻¹).re := by
+  have hne : 1 - ω ≠ 0 := sub_ne_zero.2 fun h ↦ by simp [← h] at hω
+  have hω2 : Complex.normSq ω < 1 := by
+    rw [Complex.normSq_eq_norm_sq]
+    exact pow_lt_one₀ (norm_nonneg _) hω two_ne_zero
+  rw [Complex.inv_re, le_div_iff₀ (Complex.normSq_pos.2 hne)]
+  rw [Complex.normSq_apply] at hω2 ⊢
+  simp only [Complex.sub_re, Complex.one_re, Complex.sub_im, Complex.one_im]
+  linarith
+
+/-- The Cauchy integral of a nonnegative density of positive mass has positive real part. -/
+private theorem re_cauchyIntegral_ofReal_pos {v : UnitAddCircle → ℝ}
+    (hv : Integrable v AddCircle.haarAddCircle) (hv0 : ∀ t, 0 ≤ v t)
+    (hpos : 0 < ∫ t, v t ∂AddCircle.haarAddCircle) {z : ℂ} (hz : ‖z‖ < 1) :
+    0 < (cauchyIntegral (fun t ↦ (v t : ℂ)) z).re := by
+  have hcont : Continuous fun t : UnitAddCircle ↦ (1 - z * AddCircle.fourier (-1) t)⁻¹ :=
+    continuous_inv_one_sub_mul_fourier (T := 1) hz (-1)
+  have hint : Integrable (fun t ↦ (1 - z * AddCircle.fourier (-1) t)⁻¹ * (v t : ℂ))
+      AddCircle.haarAddCircle := hv.ofReal.continuous_mul_of_compactSpace hcont
+  have hle : ∀ t, v t / 2 ≤ ((1 - z * AddCircle.fourier (-1) t)⁻¹ * (v t : ℂ)).re := by
+    intro t
+    have hω : ‖z * AddCircle.fourier (-1) t‖ < 1 := by
+      rwa [norm_mul, AddCircle.fourier_apply, Circle.norm_coe, mul_one]
+    rw [Complex.re_mul_ofReal]
+    have := mul_le_mul_of_nonneg_right (one_half_le_re_inv_one_sub hω) (hv0 t)
+    linarith
+  have h := integral_mono (hv.div_const 2) hint.re hle
+  have hre := integral_re hint
+  simp only [RCLike.re_to_complex] at h hre
+  rw [integral_div, hre] at h
+  exact (half_pos hpos).trans_le h
+
+/-- For `g` holomorphic in the disc with positive real part, the means of `|g| ^ q`, `0 < q < 1`,
+are bounded by `Re (g 0 ^ q) / cos (q π / 2)`. -/
+private theorem circleAverage_norm_rpow_le_of_re_pos {g : ℂ → ℂ}
+    (hg : DifferentiableOn ℂ g (ball 0 1)) (hre : ∀ z ∈ ball (0 : ℂ) 1, 0 < (g z).re) {q : ℝ}
+    (hq : q ∈ Ioo (0 : ℝ) 1) {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1) :
+    Real.circleAverage (fun z ↦ ‖g z‖ ^ q) 0 ρ
+      ≤ (g 0 ^ (q : ℂ)).re / Real.cos (q * π / 2) := by
+  have hcos := cos_mul_pi_div_two_pos hq
+  have hsub : closedBall (0 : ℂ) |ρ| ⊆ ball 0 1 :=
+    closedBall_subset_ball (by rwa [abs_of_nonneg hρ0])
+  have hpow : DifferentiableOn ℂ (fun z ↦ g z ^ (q : ℂ)) (ball 0 1) :=
+    hg.cpow_const fun z hz ↦ Or.inl (hre z hz)
+  have hpowc : ContinuousOn (fun z ↦ g z ^ (q : ℂ)) (sphere 0 |ρ|) :=
+    hpow.continuousOn.mono (sphere_subset_closedBall.trans hsub)
+  have hle : ∀ z ∈ sphere (0 : ℂ) |ρ|,
+      ‖g z‖ ^ q ≤ (Real.cos (q * π / 2))⁻¹ • (g z ^ (q : ℂ)).re := by
+    intro z hz
+    have hz1 := hsub (sphere_subset_closedBall hz)
+    have harg : |Complex.arg (g z)| ≤ π / 2 := Complex.abs_arg_le_pi_div_two_iff.2 (hre z hz1).le
+    have hc : Real.cos (q * π / 2) ≤ Real.cos (Complex.arg (g z) * q) := by
+      rw [← Real.cos_abs (Complex.arg (g z) * q), abs_mul, abs_of_pos hq.1]
+      refine Real.cos_le_cos_of_nonneg_of_le_pi (mul_nonneg (abs_nonneg _) hq.1.le) ?_ ?_
+      · nlinarith [hq.2, Real.pi_pos]
+      · nlinarith [mul_le_mul_of_nonneg_right harg hq.1.le]
+    rw [smul_eq_mul, Complex.cpow_ofReal_re, ← div_eq_inv_mul, le_div_iff₀ hcos]
+    exact mul_le_mul_of_nonneg_left hc (Real.rpow_nonneg (norm_nonneg _) _)
+  have hre_avg : Real.circleAverage (fun z ↦ (g z ^ (q : ℂ)).re) 0 ρ = (g 0 ^ (q : ℂ)).re := by
+    have h := Complex.reCLM.circleAverage_comp_comm (f := fun z ↦ g z ^ (q : ℂ)) (c := 0)
+      (R := ρ) hpowc.circleIntegrable'
+    simp only [Function.comp_def, Complex.reCLM_apply] at h
+    rw [h, ((hpow.mono hsub).diffContOnCl_ball subset_rfl).circleAverage]
+  have hnc : ContinuousOn (fun z ↦ ‖g z‖ ^ q) (sphere 0 |ρ|) :=
+    (hg.continuousOn.mono (sphere_subset_closedBall.trans hsub)).norm.rpow_const
+      fun _ _ ↦ Or.inr hq.1.le
+  have hrc : ContinuousOn (fun z ↦ (Real.cos (q * π / 2))⁻¹ • (g z ^ (q : ℂ)).re)
+      (sphere 0 |ρ|) :=
+    continuousOn_const.mul (Complex.continuous_re.comp_continuousOn hpowc)
+  refine (Real.circleAverage_mono hnc.circleIntegrable' hrc.circleIntegrable' hle).trans_eq ?_
+  rw [Real.circleAverage_fun_smul, hre_avg, smul_eq_mul, inv_mul_eq_div]
+
 /-- The mean of `|g| ^ q` for the Cauchy integral `g` of a nonnegative density. -/
 private theorem circleAverage_cauchyIntegral_ofReal_le {v : UnitAddCircle → ℝ}
     (hv : Continuous v) (hv0 : ∀ t, 0 ≤ v t) {q : ℝ} (hq : q ∈ Ioo (0 : ℝ) 1) {ρ : ℝ}
@@ -152,140 +248,70 @@ private theorem circleAverage_cauchyIntegral_ofReal_le {v : UnitAddCircle → �
       ≤ (∫ t, v t ∂AddCircle.haarAddCircle) ^ q / Real.cos (q * π / 2) := by
   set g := cauchyIntegral (fun t ↦ (v t : ℂ)) with hg
   set I := ∫ t, v t ∂AddCircle.haarAddCircle with hI
-  have hcos : 0 < Real.cos (q * π / 2) := by
-    refine Real.cos_pos_of_mem_Ioo ⟨?_, ?_⟩
-    · have : 0 < q * π / 2 := by have := hq.1; positivity
-      linarith [Real.pi_pos]
-    · have := mul_lt_mul_of_pos_right hq.2 Real.pi_pos
-      linarith
   have hI0 : 0 ≤ I := integral_nonneg hv0
-  have hvi : Integrable v AddCircle.haarAddCircle :=
-    hv.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
-  have hvc : Integrable (fun t ↦ (v t : ℂ)) AddCircle.haarAddCircle := hvi.ofReal
+  have hvi : Integrable v AddCircle.haarAddCircle := hv.integrable_of_compactSpace
   rcases hI0.eq_or_lt with h0 | hpos
-  · have hv' : (fun t ↦ (v t : ℂ)) =ᵐ[AddCircle.haarAddCircle] 0 := by
+  · have hg0 : ∀ z, g z = 0 := fun z ↦ by
+      refine integral_eq_zero_of_ae ?_
       filter_upwards [(integral_eq_zero_iff_of_nonneg hv0 hvi).1 h0.symm] with t ht
       simp [ht]
-    have hg0 : ∀ z, g z = 0 := fun z ↦ by
-      refine integral_eq_zero_of_ae ?_
-      filter_upwards [hv'] with t ht
-      simp [ht]
-    simp only [hg0, norm_zero, Real.zero_rpow hq.1.ne', Real.circleAverage_const, ← h0]
-    simp
-  have hsub : closedBall (0 : ℂ) |ρ| ⊆ ball 0 1 :=
-    closedBall_subset_ball (by rwa [abs_of_nonneg hρ0])
-  -- the real part of `g` is positive
-  have hre : ∀ z ∈ ball (0 : ℂ) 1, 0 < (g z).re := by
-    intro z hz
-    rw [mem_ball_zero_iff] at hz
-    have hcont : Continuous fun t : UnitAddCircle ↦ (1 - z * AddCircle.fourier (-1) t)⁻¹ :=
-      continuous_inv_one_sub_mul_fourier (T := 1) hz (-1)
-    have hint := hvc.continuous_mul_of_compactSpace hcont
-    have hle : ∀ t, v t / 2 ≤ ((1 - z * AddCircle.fourier (-1) t)⁻¹ * (v t : ℂ)).re := by
-      intro t
-      set ω : ℂ := z * AddCircle.fourier (-1) t with hω
-      have hωn : ‖ω‖ < 1 := by rwa [hω, norm_mul, AddCircle.fourier_apply, Circle.norm_coe, mul_one]
-      have hne : 1 - ω ≠ 0 := sub_ne_zero.2 fun h ↦ by
-        rw [← h, norm_one] at hωn
-        exact lt_irrefl _ hωn
-      have hhalf : 1 / 2 ≤ ((1 - ω)⁻¹).re := by
-        have hn : 0 < Complex.normSq (1 - ω) := Complex.normSq_pos.2 hne
-        have hω2 : Complex.normSq ω < 1 := by
-          rw [Complex.normSq_eq_norm_sq]
-          exact pow_lt_one₀ (norm_nonneg _) hωn two_ne_zero
-        rw [Complex.inv_re, le_div_iff₀ hn]
-        rw [Complex.normSq_apply] at hω2 ⊢
-        simp only [Complex.sub_re, Complex.one_re, Complex.sub_im, Complex.one_im]
-        linarith
-      rw [Complex.re_mul_ofReal]
-      have := mul_le_mul_of_nonneg_right hhalf (hv0 t)
-      linarith
-    have h := integral_mono (hvi.div_const 2) hint.re hle
-    rw [integral_div] at h
-    simp only [RCLike.re_to_complex] at h
-    have h' := integral_re hint
-    simp only [RCLike.re_to_complex] at h'
-    rw [h'] at h
-    exact (half_pos hpos).trans_le h
-  have hgd : DifferentiableOn ℂ g (ball 0 1) := differentiableOn_cauchyIntegral hvc
-  have hpow : DifferentiableOn ℂ (fun z ↦ g z ^ (q : ℂ)) (ball 0 1) :=
-    hgd.cpow_const fun z hz ↦ Or.inl (hre z hz)
-  have hpowc : ContinuousOn (fun z ↦ g z ^ (q : ℂ)) (sphere 0 |ρ|) :=
-    hpow.continuousOn.mono (sphere_subset_closedBall.trans hsub)
-  have hle : ∀ z ∈ sphere (0 : ℂ) |ρ|,
-      ‖g z‖ ^ q ≤ (Real.cos (q * π / 2))⁻¹ * (g z ^ (q : ℂ)).re := by
-    intro z hz
-    have hz1 := hsub (sphere_subset_closedBall hz)
-    have harg : |Complex.arg (g z)| ≤ π / 2 := Complex.abs_arg_le_pi_div_two_iff.2 (hre z hz1).le
-    have hc : Real.cos (q * π / 2) ≤ Real.cos (Complex.arg (g z) * q) := by
-      rw [← Real.cos_abs (Complex.arg (g z) * q), abs_mul, abs_of_pos hq.1]
-      refine Real.cos_le_cos_of_nonneg_of_le_pi (mul_nonneg (abs_nonneg _) hq.1.le) ?_ ?_
-      · have := mul_lt_mul_of_pos_right hq.2 Real.pi_pos
-        linarith [Real.pi_pos]
-      · have := mul_le_mul_of_nonneg_right harg hq.1.le
-        linarith
-    rw [Complex.cpow_ofReal_re, ← div_eq_inv_mul, le_div_iff₀ hcos]
-    exact mul_le_mul_of_nonneg_left hc (Real.rpow_nonneg (norm_nonneg _) _)
+    simp [hg0, Real.zero_rpow hq.1.ne', Real.circleAverage_const, ← h0]
+  refine (circleAverage_norm_rpow_le_of_re_pos (differentiableOn_cauchyIntegral hvi.ofReal)
+    (fun z hz ↦ re_cauchyIntegral_ofReal_pos hvi hv0 hpos (mem_ball_zero_iff.1 hz))
+    hq hρ0 hρ1).trans_eq ?_
   have hg0 : g 0 = (I : ℂ) := by
     simp only [hg, cauchyIntegral, zero_mul, sub_zero, inv_one, one_mul, hI]
     exact integral_ofReal
-  have hmv : Real.circleAverage (fun z ↦ g z ^ (q : ℂ)) 0 ρ = g 0 ^ (q : ℂ) :=
-    (hpow.mono hsub).diffContOnCl_ball subset_rfl |>.circleAverage
-  have hre_avg : Real.circleAverage (fun z ↦ (g z ^ (q : ℂ)).re) 0 ρ = I ^ q := by
-    have h := Complex.reCLM.circleAverage_comp_comm (f := fun z ↦ g z ^ (q : ℂ)) (c := 0)
-      (R := ρ) hpowc.circleIntegrable'
-    simp only [Function.comp_def, Complex.reCLM_apply] at h
-    rw [h, hmv, hg0, ← Complex.ofReal_cpow hI0, Complex.ofReal_re]
-  have hnc : ContinuousOn (fun z ↦ ‖g z‖ ^ q) (sphere 0 |ρ|) :=
-    (hgd.continuousOn.mono (sphere_subset_closedBall.trans hsub)).norm.rpow_const
-      fun _ _ ↦ Or.inr hq.1.le
-  have hrc : ContinuousOn (fun z ↦ (Real.cos (q * π / 2))⁻¹ * (g z ^ (q : ℂ)).re)
-      (sphere 0 |ρ|) :=
-    continuousOn_const.mul (Complex.continuous_re.comp_continuousOn hpowc)
-  refine (Real.circleAverage_mono hnc.circleIntegrable' hrc.circleIntegrable' hle).trans_eq ?_
-  have h : (fun z ↦ (Real.cos (q * π / 2))⁻¹ * (g z ^ (q : ℂ)).re)
-      = fun z ↦ (Real.cos (q * π / 2))⁻¹ • (g z ^ (q : ℂ)).re := rfl
-  rw [h, Real.circleAverage_fun_smul, hre_avg, smul_eq_mul, inv_mul_eq_div]
+  change (g 0 ^ (q : ℂ)).re / _ = _
+  rw [hg0, ← Complex.ofReal_cpow hI0, Complex.ofReal_re]
 
-private theorem norm_rpow_sub_add_I_le {q : ℝ} (hq : q ∈ Ioo (0 : ℝ) 1) (a b c d : ℂ) :
-    ‖a - b + Complex.I * (c - d)‖ ^ q ≤ ‖a‖ ^ q + ‖b‖ ^ q + ‖c‖ ^ q + ‖d‖ ^ q := by
-  have hsub : ∀ x y : ℂ, ‖x - y‖ ^ q ≤ ‖x‖ ^ q + ‖y‖ ^ q := fun x y ↦
-    (Real.rpow_le_rpow (norm_nonneg _) (norm_sub_le x y) hq.1.le).trans
-      (Real.rpow_add_le_add_rpow (norm_nonneg _) (norm_nonneg _) hq.1.le hq.2.le)
-  have h : ‖a - b + Complex.I * (c - d)‖ ^ q ≤ ‖a - b‖ ^ q + ‖c - d‖ ^ q := by
-    refine (Real.rpow_le_rpow (norm_nonneg _) (norm_add_le _ _) hq.1.le).trans ?_
-    rw [norm_mul, Complex.norm_I, one_mul]
-    exact Real.rpow_add_le_add_rpow (norm_nonneg _) (norm_nonneg _) hq.1.le hq.2.le
-  linarith [hsub a b, hsub c d]
+/-- The Cauchy integral of a density written with four real densities. -/
+private theorem cauchyIntegral_eq_sub_add {v₁ v₂ v₃ v₄ : UnitAddCircle → ℝ} (h₁ : Continuous v₁)
+    (h₂ : Continuous v₂) (h₃ : Continuous v₃) (h₄ : Continuous v₄) {u : UnitAddCircle → ℂ}
+    (hu : ∀ t, u t = v₁ t - v₂ t + Complex.I * (v₃ t - v₄ t)) {z : ℂ} (hz : ‖z‖ < 1) :
+    cauchyIntegral u z
+      = cauchyIntegral (fun t ↦ (v₁ t : ℂ)) z - cauchyIntegral (fun t ↦ (v₂ t : ℂ)) z
+        + Complex.I * (cauchyIntegral (fun t ↦ (v₃ t : ℂ)) z
+          - cauchyIntegral (fun t ↦ (v₄ t : ℂ)) z) := by
+  have hcont : Continuous fun t : UnitAddCircle ↦ (1 - z * AddCircle.fourier (-1) t)⁻¹ :=
+    continuous_inv_one_sub_mul_fourier (T := 1) hz (-1)
+  have h : ∀ {v : UnitAddCircle → ℝ}, Continuous v →
+      Integrable (fun t ↦ (1 - z * AddCircle.fourier (-1) t)⁻¹ * (v t : ℂ))
+        AddCircle.haarAddCircle := fun hv ↦
+    (hcont.mul (Complex.continuous_ofReal.comp hv)).integrable_of_compactSpace
+  have h12 : Integrable (fun t ↦ (1 - z * AddCircle.fourier (-1) t)⁻¹ * (v₁ t : ℂ)
+      - (1 - z * AddCircle.fourier (-1) t)⁻¹ * (v₂ t : ℂ)) AddCircle.haarAddCircle :=
+    (h h₁).sub (h h₂)
+  have h34 : Integrable (fun t ↦ Complex.I * ((1 - z * AddCircle.fourier (-1) t)⁻¹ * (v₃ t : ℂ)
+      - (1 - z * AddCircle.fourier (-1) t)⁻¹ * (v₄ t : ℂ))) AddCircle.haarAddCircle :=
+    ((h h₃).sub (h h₄)).const_mul _
+  simp only [cauchyIntegral]
+  rw [← integral_sub (h h₁) (h h₂), ← integral_sub (h h₃) (h h₄), ← integral_const_mul,
+    ← integral_add h12 h34]
+  refine integral_congr_ae (ae_of_all _ fun t ↦ ?_)
+  simp only [hu]
+  ring
 
 /-- The mean of `|g| ^ q` for the Cauchy integral `g` of a continuous density. -/
 private theorem circleAverage_cauchyIntegral_le {u : UnitAddCircle → ℂ} (hu : Continuous u)
     {q : ℝ} (hq : q ∈ Ioo (0 : ℝ) 1) {ρ : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ < 1) :
     Real.circleAverage (fun z ↦ ‖cauchyIntegral u z‖ ^ q) 0 ρ
       ≤ 4 / Real.cos (q * π / 2) * (∫ t, ‖u t‖ ∂AddCircle.haarAddCircle) ^ q := by
-  have hcos : 0 < Real.cos (q * π / 2) := by
-    refine Real.cos_pos_of_mem_Ioo ⟨?_, ?_⟩
-    · have : 0 < q * π / 2 := by have := hq.1; positivity
-      linarith [Real.pi_pos]
-    · have := mul_lt_mul_of_pos_right hq.2 Real.pi_pos
-      linarith
-  have hint : ∀ {f : UnitAddCircle → ℂ}, Continuous f →
-      Integrable f AddCircle.haarAddCircle := fun hf ↦
-    hf.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
-  set v₁ : UnitAddCircle → ℝ := fun t ↦ max (u t).re 0 with hv₁
-  set v₂ : UnitAddCircle → ℝ := fun t ↦ max (-(u t).re) 0 with hv₂
-  set v₃ : UnitAddCircle → ℝ := fun t ↦ max (u t).im 0 with hv₃
-  set v₄ : UnitAddCircle → ℝ := fun t ↦ max (-(u t).im) 0 with hv₄
+  have hcos := cos_mul_pi_div_two_pos hq
+  set v₁ : UnitAddCircle → ℝ := fun t ↦ max (u t).re 0
+  set v₂ : UnitAddCircle → ℝ := fun t ↦ max (-(u t).re) 0
+  set v₃ : UnitAddCircle → ℝ := fun t ↦ max (u t).im 0
+  set v₄ : UnitAddCircle → ℝ := fun t ↦ max (-(u t).im) 0
   have c₁ : Continuous v₁ := (Complex.continuous_re.comp hu).max continuous_const
   have c₂ : Continuous v₂ := (Complex.continuous_re.comp hu).neg.max continuous_const
   have c₃ : Continuous v₃ := (Complex.continuous_im.comp hu).max continuous_const
   have c₄ : Continuous v₄ := (Complex.continuous_im.comp hu).neg.max continuous_const
-  set g : (UnitAddCircle → ℝ) → ℂ → ℂ := fun v ↦ cauchyIntegral fun t ↦ (v t : ℂ) with hg
+  set g : (UnitAddCircle → ℝ) → ℂ → ℂ := fun v ↦ cauchyIntegral fun t ↦ (v t : ℂ)
   have hsub : closedBall (0 : ℂ) |ρ| ⊆ ball 0 1 :=
     closedBall_subset_ball (by rwa [abs_of_nonneg hρ0])
   have hci : ∀ {w : UnitAddCircle → ℂ}, Continuous w →
       CircleIntegrable (fun z ↦ ‖cauchyIntegral w z‖ ^ q) 0 ρ := fun hw ↦
-    (((differentiableOn_cauchyIntegral (hint hw)).continuousOn.mono
+    (((differentiableOn_cauchyIntegral hw.integrable_of_compactSpace).continuousOn.mono
       (sphere_subset_closedBall.trans hsub)).norm.rpow_const
         fun _ _ ↦ Or.inr hq.1.le).circleIntegrable'
   have hbound : ∀ {v : UnitAddCircle → ℝ}, Continuous v → (∀ t, 0 ≤ v t) → (∀ t, v t ≤ ‖u t‖) →
@@ -296,44 +322,24 @@ private theorem circleAverage_cauchyIntegral_le {u : UnitAddCircle → ℂ} (hu 
     gcongr
     · exact integral_nonneg hv0
     · exact hq.1.le
-    · exact hv.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
-    · exact (hint hu).norm
+    · exact hv.integrable_of_compactSpace
+    · exact hu.integrable_of_compactSpace.norm
     · exact hvu
   have hdec : ∀ z ∈ sphere (0 : ℂ) |ρ|, ‖cauchyIntegral u z‖ ^ q
       ≤ ‖g v₁ z‖ ^ q + ‖g v₂ z‖ ^ q + ‖g v₃ z‖ ^ q + ‖g v₄ z‖ ^ q := by
     intro z hz
     have hz1 : ‖z‖ < 1 := mem_ball_zero_iff.1 (hsub (sphere_subset_closedBall hz))
-    have hcont : Continuous fun t : UnitAddCircle ↦ (1 - z * AddCircle.fourier (-1) t)⁻¹ :=
-      continuous_inv_one_sub_mul_fourier (T := 1) hz1 (-1)
-    have key : cauchyIntegral u z
-        = g v₁ z - g v₂ z + Complex.I * (g v₃ z - g v₄ z) := by
-      have h : ∀ {v : UnitAddCircle → ℝ}, Continuous v →
-          Integrable (fun t ↦ (1 - z * AddCircle.fourier (-1) t)⁻¹ * (v t : ℂ))
-            AddCircle.haarAddCircle := fun hv ↦
-        hint (hcont.mul (Complex.continuous_ofReal.comp hv))
-      have h12 : Integrable (fun t ↦ (1 - z * AddCircle.fourier (-1) t)⁻¹ * (v₁ t : ℂ)
-          - (1 - z * AddCircle.fourier (-1) t)⁻¹ * (v₂ t : ℂ)) AddCircle.haarAddCircle :=
-        (h c₁).sub (h c₂)
-      have h34 : Integrable (fun t ↦ (1 - z * AddCircle.fourier (-1) t)⁻¹ * (v₃ t : ℂ)
-          - (1 - z * AddCircle.fourier (-1) t)⁻¹ * (v₄ t : ℂ)) AddCircle.haarAddCircle :=
-        (h c₃).sub (h c₄)
-      have h34' : Integrable (fun t ↦ Complex.I * ((1 - z * AddCircle.fourier (-1) t)⁻¹ * (v₃ t : ℂ)
-          - (1 - z * AddCircle.fourier (-1) t)⁻¹ * (v₄ t : ℂ))) AddCircle.haarAddCircle :=
-        h34.const_mul _
-      simp only [hg, cauchyIntegral]
-      rw [← integral_sub (h c₁) (h c₂), ← integral_sub (h c₃) (h c₄), ← integral_const_mul,
-        ← integral_add h12 h34']
-      refine integral_congr_ae (ae_of_all _ fun t ↦ ?_)
-      have hut : u t = (v₁ t : ℂ) - v₂ t + Complex.I * (v₃ t - v₄ t) := by
-        have hm : ∀ x : ℝ, max x 0 - max (-x) 0 = x := fun x ↦ by
-          rcases le_total 0 x with hx | hx <;> simp [hx]
-        conv_lhs => rw [← Complex.re_add_im (u t)]
-        simp only [hv₁, hv₂, hv₃, hv₄]
-        rw [← Complex.ofReal_sub, ← Complex.ofReal_sub, hm, hm, mul_comm Complex.I]
-      simp only [hut]
-      ring
-    rw [key]
-    exact norm_rpow_sub_add_I_le hq _ _ _ _
+    have hut : ∀ t, u t = (v₁ t : ℂ) - v₂ t + Complex.I * (v₃ t - v₄ t) := fun t ↦ by
+      simp only [v₁, v₂, v₃, v₄, ← Complex.ofReal_sub, max_zero_sub_max_neg_zero_eq_self]
+      rw [mul_comm, Complex.re_add_im]
+    have hadd := norm_add_rpow_le_add_norm_rpow (E := ℂ) hq.1.le hq.2.le
+    have hsubq : ∀ x y : ℂ, ‖x - y‖ ^ q ≤ ‖x‖ ^ q + ‖y‖ ^ q := fun x y ↦ by
+      simpa only [sub_eq_add_neg, norm_neg] using hadd x (-y)
+    have key : cauchyIntegral u z = g v₁ z - g v₂ z + Complex.I * (g v₃ z - g v₄ z) :=
+      cauchyIntegral_eq_sub_add c₁ c₂ c₃ c₄ hut hz1
+    have h := hadd (g v₁ z - g v₂ z) (Complex.I * (g v₃ z - g v₄ z))
+    rw [norm_mul Complex.I, Complex.norm_I, one_mul, ← key] at h
+    linarith [hsubq (g v₁ z) (g v₂ z), hsubq (g v₃ z) (g v₄ z)]
   have i₁ := hci (Complex.continuous_ofReal.comp c₁)
   have i₂ := hci (Complex.continuous_ofReal.comp c₂)
   have i₃ := hci (Complex.continuous_ofReal.comp c₃)
@@ -385,27 +391,16 @@ private theorem poissonKernel_mul_toCircle_comm (R : ℝ) (s t : UnitAddCircle) 
     linear_combination (1 - (R : ℂ) ^ 2) * ht - (1 - (R : ℂ) ^ 2) * hs
   simp only [poissonKernel_def, sub_zero, norm_mul, Circle.norm_coe, mul_one, h]
 
-/-- **Kolmogorov's theorem**: the means of `|C ν| ^ q`, `0 < q < 1`, are bounded by
-`C_q ‖ν‖ ^ q`. -/
-theorem circleAverage_norm_cauchyTransform_rpow_le {q : ℝ} (hq : q ∈ Ioo (0 : ℝ) 1) :
-    ∃ C : ℝ, 0 ≤ C ∧ ∀ (ν : StrongDual ℂ C(UnitAddCircle, ℂ)), ∀ r ∈ Ico (0 : ℝ) 1,
-      Real.circleAverage (fun z ↦ ‖cauchyTransform ν z‖ ^ q) 0 r ≤ C * ‖ν‖ ^ q := by
-  have hcos : 0 < Real.cos (q * π / 2) := by
-    refine Real.cos_pos_of_mem_Ioo ⟨?_, ?_⟩
-    · have : 0 < q * π / 2 := by have := hq.1; positivity
-      linarith [Real.pi_pos]
-    · have := mul_lt_mul_of_pos_right hq.2 Real.pi_pos
-      linarith
-  refine ⟨4 / Real.cos (q * π / 2), by positivity, fun ν r hr ↦ ?_⟩
-  set R := (r + 1) / 2 with hR
-  have hR0 : 0 < R := by rw [hR]; linarith [hr.1]
-  have hR1 : R < 1 := by rw [hR]; linarith [hr.2]
-  have hrR : r < R := by rw [hR]; linarith [hr.2]
-  have hRn : ∀ s : UnitAddCircle, ‖(R : ℂ) * AddCircle.toCircle s‖ < 1 := fun s ↦ by
-    rwa [norm_mul, Circle.norm_coe, mul_one, Complex.norm_real, Real.norm_of_nonneg hR0.le]
-  -- the Poisson kernels, as a continuous family of continuous functions
-  have hK : Continuous fun p : UnitAddCircle × UnitAddCircle ↦
-      (poissonKernel 0 (R * AddCircle.toCircle p.1) (AddCircle.toCircle p.2) : ℂ) := by
+private theorem norm_ofReal_mul_toCircle_lt_one {R : ℝ} (hR0 : 0 ≤ R) (hR1 : R < 1)
+    (s : UnitAddCircle) : ‖(R : ℂ) * AddCircle.toCircle s‖ < 1 := by
+  rwa [norm_mul, Circle.norm_coe, mul_one, Complex.norm_real, Real.norm_of_nonneg hR0]
+
+/-- The Poisson kernels of the points of the circle of radius `R < 1`, as a continuous family of
+continuous functions. -/
+private def poissonFamily (R : ℝ) (hR0 : 0 ≤ R) (hR1 : R < 1) :
+    C(UnitAddCircle, C(UnitAddCircle, ℂ)) :=
+  ContinuousMap.curry ⟨fun p : UnitAddCircle × UnitAddCircle ↦
+      (poissonKernel 0 (R * AddCircle.toCircle p.1) (AddCircle.toCircle p.2) : ℂ), by
     refine Complex.continuous_ofReal.comp ?_
     have : Continuous fun p : UnitAddCircle × UnitAddCircle ↦
         (AddCircle.toCircle p.1 : ℂ) :=
@@ -416,48 +411,93 @@ theorem circleAverage_norm_cauchyTransform_rpow_le {q : ℝ} (hq : q ∈ Ioo (0 
     simp only [poissonKernel_def, sub_zero]
     refine Continuous.div (by fun_prop) (by fun_prop) fun p ↦ pow_ne_zero 2 ?_
     refine norm_ne_zero_iff.2 (sub_ne_zero.2 fun h ↦ ?_)
-    have := hRn p.1
+    have := norm_ofReal_mul_toCircle_lt_one hR0 hR1 p.1
     rw [← h, Circle.norm_coe] at this
-    exact lt_irrefl _ this
-  set Φ : C(UnitAddCircle, C(UnitAddCircle, ℂ)) := ContinuousMap.curry ⟨_, hK⟩
-  have hΦa : ∀ s t, Φ s t
-      = (poissonKernel 0 (R * AddCircle.toCircle s) (AddCircle.toCircle t) : ℂ) := fun _ _ ↦ rfl
-  have hΦi : ∀ f : UnitAddCircle → ℂ, Measurable f → (∀ s, ‖f s‖ ≤ 1) →
-      Integrable (fun s ↦ f s • Φ s) AddCircle.haarAddCircle := by
-    intro f hf hf1
-    exact (Φ.continuous.integrable_of_hasCompactSupport
-      (HasCompactSupport.of_compactSpace _)).bdd_smul 1 hf.aestronglyMeasurable (ae_of_all _ hf1)
-  have hΦt : ∀ f : UnitAddCircle → ℂ, Measurable f → (∀ s, ‖f s‖ ≤ 1) → ∀ t,
-      (∫ s, f s • Φ s ∂AddCircle.haarAddCircle) t
-        = ∫ s, f s * Φ s t ∂AddCircle.haarAddCircle := fun f hf hf1 t ↦
-    ((ContinuousMap.evalCLM ℂ t).integral_comp_comm (hΦi f hf hf1)).symm
+    exact lt_irrefl _ this⟩
+
+private theorem poissonFamily_apply {R : ℝ} (hR0 : 0 ≤ R) (hR1 : R < 1) (s t : UnitAddCircle) :
+    poissonFamily R hR0 hR1 s t
+      = (poissonKernel 0 (R * AddCircle.toCircle s) (AddCircle.toCircle t) : ℂ) :=
+  rfl
+
+private theorem integrable_smul_poissonFamily {R : ℝ} (hR0 : 0 ≤ R) (hR1 : R < 1)
+    {f : UnitAddCircle → ℂ} (hf : Measurable f) (hf1 : ∀ s, ‖f s‖ ≤ 1) :
+    Integrable (fun s ↦ f s • poissonFamily R hR0 hR1 s) AddCircle.haarAddCircle :=
+  (poissonFamily R hR0 hR1).continuous.integrable_of_compactSpace.bdd_smul 1
+    hf.aestronglyMeasurable (ae_of_all _ hf1)
+
+private theorem integral_smul_poissonFamily_apply {R : ℝ} (hR0 : 0 ≤ R) (hR1 : R < 1)
+    {f : UnitAddCircle → ℂ} (hf : Measurable f) (hf1 : ∀ s, ‖f s‖ ≤ 1) (t : UnitAddCircle) :
+    (∫ s, f s • poissonFamily R hR0 hR1 s ∂AddCircle.haarAddCircle) t
+      = ∫ s, f s * poissonFamily R hR0 hR1 s t ∂AddCircle.haarAddCircle :=
+  ((ContinuousMap.evalCLM ℂ t).integral_comp_comm
+    (integrable_smul_poissonFamily hR0 hR1 hf hf1)).symm
+
+/-- Averaging the Poisson family against a function of modulus at most one gives a function of
+modulus at most one. -/
+private theorem norm_integral_smul_poissonFamily_le {R : ℝ} (hR0 : 0 ≤ R) (hR1 : R < 1)
+    {f : UnitAddCircle → ℂ} (hf : Measurable f) (hf1 : ∀ s, ‖f s‖ ≤ 1) :
+    ‖∫ s, f s • poissonFamily R hR0 hR1 s ∂AddCircle.haarAddCircle‖ ≤ 1 := by
+  refine (ContinuousMap.norm_le _ zero_le_one).2 fun t ↦ ?_
+  have ht := norm_ofReal_mul_toCircle_lt_one hR0 hR1 t
+  rw [integral_smul_poissonFamily_apply hR0 hR1 hf hf1]
+  have hP : Integrable (fun s ↦ poissonKernel 0 (R * AddCircle.toCircle t)
+      (AddCircle.toCircle s)) (AddCircle.haarAddCircle : Measure UnitAddCircle) :=
+    (continuous_poissonKernel_toCircle ht).integrable_of_compactSpace
+  refine (norm_integral_le_of_norm_le hP (ae_of_all _ fun s ↦ ?_)).trans_eq
+    (integral_poissonKernel_toCircle ht)
+  have h0 : 0 ≤ poissonKernel 0 (R * AddCircle.toCircle t) (AddCircle.toCircle s) :=
+    poissonKernel_nonneg (by simpa using ht.le)
+  rw [norm_mul, poissonFamily_apply, poissonKernel_mul_toCircle_comm, Complex.norm_real,
+    Real.norm_of_nonneg h0]
+  exact mul_le_of_le_one_left h0 (hf1 s)
+
+/-- The average of the Poisson family against the `n`-th monomial is `R ^ n` times it. -/
+private theorem integral_fourier_smul_poissonFamily {R : ℝ} (hR0 : 0 ≤ R) (hR1 : R < 1) (n : ℕ) :
+    ∫ s, AddCircle.fourier n s • poissonFamily R hR0 hR1 s ∂AddCircle.haarAddCircle
+      = (R : ℂ) ^ n • (AddCircle.fourier n : C(UnitAddCircle, ℂ)) := by
+  ext t
+  rw [integral_smul_poissonFamily_apply hR0 hR1
+    (AddCircle.fourier n : C(UnitAddCircle, ℂ)).continuous.measurable
+    fun s ↦ by rw [AddCircle.fourier_apply, Circle.norm_coe]]
+  have h : ∀ s : UnitAddCircle, AddCircle.fourier n s * poissonFamily R hR0 hR1 s t
+      = (poissonKernel 0 (R * AddCircle.toCircle t) (AddCircle.toCircle s) : ℂ)
+        * AddCircle.fourier n s := fun s ↦ by
+    rw [poissonFamily_apply, poissonKernel_mul_toCircle_comm, mul_comm]
+  simp only [h]
+  rw [integral_poissonKernel_mul_fourier n (norm_ofReal_mul_toCircle_lt_one hR0 hR1 t)]
+  simp only [FunLike.coe_smul, Pi.smul_apply, smul_eq_mul, mul_pow, AddCircle.fourier_apply,
+    natCast_zsmul, AddCircle.toCircle_nsmul, Circle.coe_pow]
+
+/-- **Reduction to densities**: the functional `ν`, smoothed by the Poisson kernels of radius `R`,
+is a continuous density of `L¹` norm at most `‖ν‖` with Fourier coefficients
+`R ^ n * conj (ν eₙ)`. -/
+private theorem exists_continuous_density (ν : StrongDual ℂ C(UnitAddCircle, ℂ)) {R : ℝ}
+    (hR0 : 0 ≤ R) (hR1 : R < 1) :
+    ∃ u : UnitAddCircle → ℂ, Continuous u ∧ ∫ s, ‖u s‖ ∂AddCircle.haarAddCircle ≤ ‖ν‖ ∧
+      ∀ n : ℕ, AddCircle.fourierCoeff u n = (R : ℂ) ^ n * conj (ν (AddCircle.fourier n)) := by
+  set Φ := poissonFamily R hR0 hR1 with hΦ
   set u : UnitAddCircle → ℂ := fun s ↦ conj (ν (Φ s)) with hu
   have huc : Continuous u := Complex.continuous_conj.comp (ν.continuous.comp Φ.continuous)
   have hconj : ∀ f : UnitAddCircle → ℂ, Measurable f → (∀ s, ‖f s‖ ≤ 1) →
-      ∫ s, f s * u s ∂AddCircle.haarAddCircle
-        = conj (ν (∫ s, conj (f s) • Φ s ∂AddCircle.haarAddCircle)) := by
+      ∫ s, conj (f s) * u s ∂AddCircle.haarAddCircle
+        = conj (ν (∫ s, f s • Φ s ∂AddCircle.haarAddCircle)) := by
     intro f hf hf1
-    have hi := hΦi (fun s ↦ conj (f s)) (Complex.continuous_conj.measurable.comp hf)
-      (fun s ↦ by rw [RCLike.norm_conj]; exact hf1 s)
-    rw [← ν.integral_comp_comm hi, ← integral_conj]
+    rw [hΦ, ← ν.integral_comp_comm (integrable_smul_poissonFamily hR0 hR1 hf hf1), ← integral_conj]
     refine integral_congr_ae (ae_of_all _ fun s ↦ ?_)
-    simp only [hu, map_smul, smul_eq_mul, map_mul, Complex.conj_conj]
-  -- `u` has `L¹` norm at most `‖ν‖`
-  have hL1 : ∫ s, ‖u s‖ ∂AddCircle.haarAddCircle ≤ ‖ν‖ := by
-    set χ : UnitAddCircle → ℂ := fun s ↦ conj (u s) / (‖u s‖ : ℂ) with hχ
+    simp only [hu, hΦ, map_smul, smul_eq_mul, map_mul]
+  refine ⟨u, huc, ?_, fun n ↦ ?_⟩
+  · set χ : UnitAddCircle → ℂ := fun s ↦ u s / (‖u s‖ : ℂ) with hχ
     have hχm : Measurable χ :=
-      (Complex.continuous_conj.comp huc).measurable.div
-        (Complex.continuous_ofReal.comp huc.norm).measurable
+      huc.measurable.div (Complex.continuous_ofReal.comp huc.norm).measurable
     have hχ1 : ∀ s, ‖χ s‖ ≤ 1 := fun s ↦ by
-      rw [hχ]
-      simp only [norm_div, RCLike.norm_conj, Complex.norm_real, norm_norm]
+      simp only [hχ, norm_div, Complex.norm_real, norm_norm]
       exact div_self_le_one _
-    have hχu : ∀ s, χ s * u s = (‖u s‖ : ℂ) := fun s ↦ by
+    have hχu : ∀ s, conj (χ s) * u s = (‖u s‖ : ℂ) := fun s ↦ by
       rcases eq_or_ne (u s) 0 with h | h
       · simp [h]
       have hn : (‖u s‖ : ℂ) ≠ 0 := by simpa using h
-      rw [hχ]
-      simp only
+      simp only [hχ, map_div₀, Complex.conj_ofReal]
       rw [div_mul_eq_mul_div, Complex.conj_mul', sq, mul_div_assoc, div_self hn, mul_one]
     have h1 := hconj χ hχm hχ1
     simp only [hχu, integral_complex_ofReal] at h1
@@ -465,49 +505,28 @@ theorem circleAverage_norm_cauchyTransform_rpow_le {q : ℝ} (hq : q ∈ Ioo (0 
     rw [RCLike.norm_conj, Complex.norm_real,
       Real.norm_of_nonneg (integral_nonneg fun s ↦ norm_nonneg _)] at h2
     rw [h2]
-    refine (ν.le_opNorm _).trans (mul_le_of_le_one_right (norm_nonneg _) ?_)
-    refine (ContinuousMap.norm_le _ zero_le_one).2 fun t ↦ ?_
-    rw [hΦt (fun s ↦ conj (χ s)) (Complex.continuous_conj.measurable.comp hχm)
-      (fun s ↦ by rw [RCLike.norm_conj]; exact hχ1 s)]
-    have hP : Integrable (fun s ↦ poissonKernel 0 (R * AddCircle.toCircle t)
-        (AddCircle.toCircle s)) (AddCircle.haarAddCircle : Measure UnitAddCircle) :=
-      (continuous_poissonKernel_toCircle (hRn t)).integrable_of_hasCompactSupport
-        (HasCompactSupport.of_compactSpace _)
-    refine (norm_integral_le_of_norm_le hP (ae_of_all _ fun s ↦ ?_)).trans_eq
-      (integral_poissonKernel_toCircle (hRn t))
-    have h0 : 0 ≤ poissonKernel 0 (R * AddCircle.toCircle t) (AddCircle.toCircle s) :=
-      poissonKernel_nonneg (by simpa using (hRn t).le)
-    rw [norm_mul, RCLike.norm_conj, hΦa, poissonKernel_mul_toCircle_comm, Complex.norm_real,
-      Real.norm_of_nonneg h0]
-    exact mul_le_of_le_one_left h0 (hχ1 s)
-  -- the Fourier coefficients of `u`
-  have hcoeff : ∀ n : ℕ,
-      AddCircle.fourierCoeff u n = (R : ℂ) ^ n * conj (ν (AddCircle.fourier n)) := by
-    intro n
-    have hm : Measurable fun s : UnitAddCircle ↦ AddCircle.fourier (-(n : ℤ)) s :=
-      (AddCircle.fourier (-(n : ℤ)) : C(UnitAddCircle, ℂ)).continuous.measurable
-    have h1 : ∀ s : UnitAddCircle, ‖AddCircle.fourier (-(n : ℤ)) s‖ ≤ 1 := fun s ↦ by
-      rw [AddCircle.fourier_apply, Circle.norm_coe]
-    have h := hconj _ hm h1
-    have h2 : (∫ s, conj (AddCircle.fourier (-(n : ℤ)) s) • Φ s ∂AddCircle.haarAddCircle)
-        = (R : ℂ) ^ n • (AddCircle.fourier n : C(UnitAddCircle, ℂ)) := by
-      ext t
-      rw [hΦt (fun s ↦ conj (AddCircle.fourier (-(n : ℤ)) s))
-        (Complex.continuous_conj.measurable.comp hm)
-        (fun s ↦ by rw [RCLike.norm_conj]; exact h1 s)]
-      have h3 : ∀ s : UnitAddCircle, conj (AddCircle.fourier (-(n : ℤ)) s) * Φ s t
-          = (poissonKernel 0 (R * AddCircle.toCircle t) (AddCircle.toCircle s) : ℂ)
-            * AddCircle.fourier n s := fun s ↦ by
-        rw [AddCircle.fourier_neg, Complex.conj_conj, hΦa, poissonKernel_mul_toCircle_comm,
-          mul_comm]
-      simp only [h3]
-      rw [integral_poissonKernel_mul_fourier n (hRn t)]
-      simp only [FunLike.coe_smul, Pi.smul_apply, smul_eq_mul, mul_pow, AddCircle.fourier_apply,
-        natCast_zsmul, AddCircle.toCircle_nsmul, Circle.coe_pow]
-    rw [h2, map_smul, smul_eq_mul, map_mul, map_pow, Complex.conj_ofReal] at h
+    exact (ν.le_opNorm _).trans (mul_le_of_le_one_right (norm_nonneg _)
+      (norm_integral_smul_poissonFamily_le hR0 hR1 hχm hχ1))
+  · have h := hconj (AddCircle.fourier n)
+      (AddCircle.fourier n : C(UnitAddCircle, ℂ)).continuous.measurable
+      fun s ↦ by rw [AddCircle.fourier_apply, Circle.norm_coe]
+    simp only [← AddCircle.fourier_neg] at h
+    rw [hΦ, integral_fourier_smul_poissonFamily hR0 hR1, map_smul, smul_eq_mul, map_mul, map_pow,
+      Complex.conj_ofReal] at h
     exact h
-  have hui : Integrable u AddCircle.haarAddCircle :=
-    huc.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+
+/-- **Kolmogorov's theorem**: the means of `|C ν| ^ q`, `0 < q < 1`, are bounded by
+`C_q ‖ν‖ ^ q`. -/
+theorem circleAverage_norm_cauchyTransform_rpow_le {q : ℝ} (hq : q ∈ Ioo (0 : ℝ) 1) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ (ν : StrongDual ℂ C(UnitAddCircle, ℂ)), ∀ r ∈ Ico (0 : ℝ) 1,
+      Real.circleAverage (fun z ↦ ‖cauchyTransform ν z‖ ^ q) 0 r ≤ C * ‖ν‖ ^ q := by
+  have hcos := cos_mul_pi_div_two_pos hq
+  refine ⟨4 / Real.cos (q * π / 2), by positivity, fun ν r hr ↦ ?_⟩
+  set R := (r + 1) / 2 with hR
+  have hR0 : 0 < R := by rw [hR]; linarith [hr.1]
+  have hR1 : R < 1 := by rw [hR]; linarith [hr.2]
+  have hrR : r < R := by rw [hR]; linarith [hr.2]
+  obtain ⟨u, huc, hL1, hcoeff⟩ := exists_continuous_density ν hR0.le hR1
   have heq : ∀ z ∈ sphere (0 : ℂ) |r|,
       ‖cauchyTransform ν z‖ ^ q = ‖cauchyIntegral u ((R⁻¹ : ℝ) • z)‖ ^ q := by
     intro z hz
@@ -516,10 +535,9 @@ theorem circleAverage_norm_cauchyTransform_rpow_le {q : ℝ} (hq : q ∈ Ioo (0 
     have hz' : ‖(R⁻¹ : ℝ) • z‖ < 1 := by
       rw [norm_smul, Real.norm_of_nonneg (by positivity), hz, inv_mul_lt_one₀ hR0]
       exact hrR
-    have h := hasSum_cauchyIntegral hui hz'
     have h' : HasSum (fun n : ℕ ↦ z ^ n * conj (ν (AddCircle.fourier n)))
         (cauchyIntegral u ((R⁻¹ : ℝ) • z)) := by
-      refine h.congr_fun fun n ↦ ?_
+      refine (hasSum_cauchyIntegral huc.integrable_of_compactSpace hz').congr_fun fun n ↦ ?_
       have : (R : ℂ) ≠ 0 := by exact_mod_cast hR0.ne'
       rw [hcoeff, Complex.real_smul, mul_pow, Complex.ofReal_inv, inv_pow]
       field_simp
