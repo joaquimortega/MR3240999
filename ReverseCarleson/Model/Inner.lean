@@ -112,7 +112,8 @@ theorem tendsto_integral_conj_diskFunction_mul (g f : HardySpace) :
     with t ht ht'
   rw [ht, ht', RCLike.inner_apply']
 
-private theorem tendsto_integral_norm_sq_diskFunction (h : HardySpace) :
+/-- The square means of `h ∈ H²` on the circles of radius `r → 1` converge to `‖h‖²`. -/
+theorem tendsto_integral_norm_sq_diskFunction (h : HardySpace) :
     Tendsto (fun r : ℝ ↦ ∫ t : UnitAddCircle,
       ‖h.diskFunction (r * AddCircle.toCircle t)‖ ^ 2 ∂AddCircle.haarAddCircle) (𝓝[<] 1)
       (𝓝 (‖h‖ ^ 2)) := by
@@ -120,7 +121,8 @@ private theorem tendsto_integral_norm_sq_diskFunction (h : HardySpace) :
   simpa only [add_zero] using (AddCircle.integral_haarAddCircle_comp_toCircle
     (T := 1) (fun w ↦ ‖h.diskFunction w‖ ^ 2) 0 r).symm
 
-private theorem tendsto_integral_norm_sq_diskFunction_sub (h : HardySpace) :
+/-- The dilations of `h ∈ H²` converge to the boundary function in `L²`. -/
+theorem tendsto_integral_norm_sq_diskFunction_sub (h : HardySpace) :
     Tendsto (fun r : ℝ ↦ ∫ t : UnitAddCircle,
       ‖h.diskFunction (r * AddCircle.toCircle t) -
         (h : Lp ℂ 2 (AddCircle.haarAddCircle (T := 1))) t‖ ^ 2 ∂AddCircle.haarAddCircle)

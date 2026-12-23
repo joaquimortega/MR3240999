@@ -381,29 +381,6 @@ private theorem tendsto_splitting_error (hΘ : IsInner Θ) {η : ℝ} (hη : η 
   rw [Real.zero_rpow ha.ne'] at h
   simpa only [mul_zero] using (h.const_mul B).const_mul M
 
-/-- The radial functions of `φ ∈ H²` converge to the boundary function in `L²`. -/
-private theorem tendsto_integral_norm_sq_diskFunction_sub (φ : HardySpace) :
-    Tendsto (fun ρ : ℝ ↦ ∫ t, ‖φ.diskFunction (ρ * AddCircle.toCircle t)
-        - (φ : Lp ℂ 2 (AddCircle.haarAddCircle (T := 1))) t‖ ^ 2 ∂AddCircle.haarAddCircle)
-      (𝓝[<] 1) (𝓝 0) := by
-  have h := ((ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp
-    φ.tendsto_eLpNorm_diskFunction_sub).pow 2
-  rw [ENNReal.toReal_zero, zero_pow two_ne_zero] at h
-  refine h.congr' ?_
-  filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with ρ hρ
-  have hmem : MemLp (fun t : UnitAddCircle ↦ φ.diskFunction (ρ * AddCircle.toCircle t)
-      - (φ : Lp ℂ 2 (AddCircle.haarAddCircle (T := 1))) t) 2 AddCircle.haarAddCircle :=
-    ((continuous_comp_circle φ.differentiableOn_diskFunction
-      (abs_lt.2 ⟨by linarith [hρ.1], hρ.2⟩)).memLp_of_hasCompactSupport
-        (HasCompactSupport.of_compactSpace _)).sub (Lp.memLp _)
-  have h2 := hmem.eLpNorm_eq_integral_rpow_norm two_ne_zero ENNReal.ofNat_ne_top
-  have h0 : 0 ≤ ∫ t, ‖φ.diskFunction (ρ * AddCircle.toCircle t)
-      - (φ : Lp ℂ 2 (AddCircle.haarAddCircle (T := 1))) t‖ ^ 2 ∂AddCircle.haarAddCircle :=
-    integral_nonneg fun t ↦ sq_nonneg _
-  simp only [ENNReal.toReal_ofNat, Real.rpow_two] at h2
-  rw [Function.comp_apply, h2, ENNReal.toReal_ofReal (Real.rpow_nonneg h0 _), ← Real.rpow_two,
-    ← Real.rpow_mul h0, inv_mul_cancel₀ two_ne_zero, Real.rpow_one]
-
 /-- The Poisson integrals of `|φ|²` at the points `z / ρ` tend to the one at `z`. -/
 private theorem tendsto_integral_poissonKernel_div_mul (φ : HardySpace) {z : ℂ} (hz : ‖z‖ < 1) :
     Tendsto (fun ρ : ℝ ↦ ∫ t : UnitAddCircle, poissonKernel 0 (z / ρ) (AddCircle.toCircle t)

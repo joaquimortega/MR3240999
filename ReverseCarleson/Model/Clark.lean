@@ -8,6 +8,7 @@ module
 public import ReverseCarleson.Model.Inner
 public import TauCeti.Analysis.Complex.Herglotz.WeakConvergence
 public import TauCeti.MeasureTheory.Group.Circle
+public import TauCeti.MeasureTheory.Measure.FiniteMeasure.Basic
 public import TauCeti.MeasureTheory.Integral.Circle.Haar
 public import TauCeti.Analysis.Fourier.Hardy.ReproducingKernel
 public import Mathlib.Analysis.Complex.AbsMax
@@ -205,41 +206,6 @@ private lemma re_herglotzTransform_circleDensityMeasure {F : ℂ → ℂ}
   rw [e, ← h]
   simp
 
-/-- Integrals of uniformly convergent functions against weakly convergent finite measures. -/
-private lemma tendsto_integral_of_tendstoUniformly {X ι : Type*} [TopologicalSpace X]
-    [CompactSpace X] [MeasurableSpace X] [OpensMeasurableSpace X] {l : Filter ι}
-    {μs : ι → FiniteMeasure X} {μ : FiniteMeasure X} (hμ : Tendsto μs l (𝓝 μ))
-    {g : ι → X → ℝ} {g₁ : X → ℝ} (hg : ∀ᶠ i in l, Continuous (g i)) (hg₁ : Continuous g₁)
-    (hu : TendstoUniformly g g₁ l) :
-    Tendsto (fun i ↦ ∫ x, g i x ∂(μs i : Measure X)) l (𝓝 (∫ x, g₁ x ∂(μ : Measure X))) := by
-  have hw := FiniteMeasure.tendsto_iff_forall_integral_tendsto.1 hμ
-  have h1 := hw (.mkOfCompact ⟨_, hg₁⟩)
-  have hm := hw (.mkOfCompact ⟨fun _ ↦ 1, continuous_const⟩)
-  simp only [BoundedContinuousFunction.mkOfCompact_apply, ContinuousMap.coe_mk,
-    integral_const, smul_eq_mul, mul_one] at h1 hm
-  have h2 : Tendsto (fun i ↦ ∫ x, (g i x - g₁ x) ∂(μs i : Measure X)) l (𝓝 0) := by
-    rw [Metric.tendsto_nhds]
-    intro ε hε
-    set C := (μ : Measure X).real univ + 1 with hC
-    have hC0 : 0 < C := by positivity
-    filter_upwards [Metric.tendstoUniformly_iff.1 hu (ε / (2 * C)) (by positivity),
-      hm.eventually_lt_const (show (μ : Measure X).real univ < C by rw [hC]; linarith)]
-      with i h3 h4
-    have h5 := norm_integral_le_of_norm_le_const (μ := (μs i : Measure X))
-      (f := fun x ↦ g i x - g₁ x) (C := ε / (2 * C))
-      (.of_forall fun x ↦ by rw [← dist_eq_norm, dist_comm]; exact (h3 x).le)
-    rw [dist_zero_right]
-    refine h5.trans_lt ((mul_le_mul_of_nonneg_left h4.le (by positivity)).trans_lt ?_)
-    rw [div_mul_eq_mul_div, div_lt_iff₀ (by positivity)]
-    nlinarith
-  have h3 := h2.add h1
-  rw [zero_add] at h3
-  refine h3.congr' ?_
-  filter_upwards [hg] with i hg
-  rw [integral_sub, sub_add_cancel]
-  · exact hg.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
-  · exact hg₁.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
-
 /-- The densities `Re F(r ·)` converge weakly to the measure with Poisson integral `Re F`: the
 integrals of functions `g r` that converge uniformly to `g₁` tend to the integral of `g₁`. -/
 theorem tendsto_integral_radial_mul_re {F : ℂ → ℂ} (hF : DifferentiableOn ℂ F (ball 0 1))
@@ -277,7 +243,8 @@ theorem tendsto_integral_radial_mul_re {F : ℂ → ℂ} (hF : DifferentiableOn 
     filter_upwards [hr] with r hr
     rw [hμs r hr, hν, re_herglotzTransform_circleDensityMeasure hF hre hr hw, Function.comp_apply,
       Function.comp_apply]
-  refine (tendsto_integral_of_tendstoUniformly hweak hg hg₁ hu).congr' ?_
+  refine (FiniteMeasure.tendsto_integral_of_tendstoUniformly hweak (f := .mkOfCompact ⟨_, hg₁⟩) hu
+    (hg.mono fun _ h ↦ h.aestronglyMeasurable)).congr' ?_
   filter_upwards [hr] with r hr
   rw [hμs r hr, hν, integral_circleDensityMeasure_re_comp_mul hF hre hr (g r)]
 
@@ -432,13 +399,7 @@ private lemma tendsto_integral_dilation (hθ : IsInner θ) {f : HardySpace} (hf 
     (by rwa [Complex.norm_real, Real.norm_of_nonneg hs0.le]) hf
   rw [Complex.norm_real, Real.norm_of_nonneg hs0.le] at hgf
   simp only [Complex.conj_ofReal] at hg
-  have h1 : Tendsto (fun r : ℝ ↦ ∫ t : UnitAddCircle,
-      ‖g.diskFunction (r * AddCircle.toCircle t)‖ ^ 2 ∂AddCircle.haarAddCircle)
-      (𝓝[<] 1) (𝓝 (‖g‖ ^ 2)) := by
-    refine g.tendsto_circleAverage_norm_sq_diskFunction.congr fun r ↦ ?_
-    have := AddCircle.integral_haarAddCircle_comp_toCircle (T := 1)
-      (fun z ↦ ‖g.diskFunction z‖ ^ 2) 0 r
-    simpa only [add_zero] using this.symm
+  have h1 := tendsto_integral_norm_sq_diskFunction g
   have h2 := (((tendsto_id.mono_left nhdsWithin_le_nhds :
     Tendsto (fun r : ℝ ↦ r) (𝓝[<] 1) (𝓝 1)).pow 2).mul
     ((h1.const_mul (1 - s ^ 2)).add
