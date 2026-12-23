@@ -6,7 +6,7 @@ We never use the boundary function of `Θ`: only that `|Θ(r e(t))| → 1` for a
 **Pairing by circle means** (helper, see README).
 **`exists_innerMul`.** Linear by uniqueness (`eqOn_diskFunction_zero_iff`). Norm: `‖h‖² - ‖Θh‖² = lim_r ∫(1-|Θ_r|²)|h_r|²dm`, and `∫(1-|Θ_r|²)|h_r|² ≤ 2∫|h_r-h|² + 2∫(1-|Θ_r|²)|h|² → 0`, the first by convergence in `L²`, the second by dominated convergence.
 Helper worth stating: for `h ∈ H²`, `∫(1-|Θ_r|²)|h_r|² dm → 0` as `r → 1⁻` (used again in M06).
-**`modelSpace_congr`.** Unfold the definitions; proved in `scratch/rv2_check2.lean` (`rv2_modelSpace_congr`).
+**`modelSpace_congr`.** Unfold the definitions.
 **`backwardShift`.** `S = innerMul isInner_id` is multiplication by `z`, `S* = ` its adjoint. For `|w| < 1`, `z conj(w) k_w = k_w - 1`, so `w (S*f)(w) = ⟪conj(w) k_w, S*f⟫ = ⟪conj(w) z k_w, f⟫ = ⟪k_w - 1, f⟫ = f(w) - f(0)` (`inner_reproducingKernel`; `1 = reproducingKernel 0`). Norms: `f - f(0)·1 = S S*f`, and `1 ⟂ zH²`. Invariance: `⟪Θh, S*f⟫ = ⟪zΘh, f⟫ = 0`.
 **`mem_modelSpace_iff`.** The generators of `innerMultiples Θ` are exactly the `innerMul hΘ h` (uniqueness).
 **`exists_isModelKernel`.** `k = k_w - conj(Θ(w)) Θ k_w` with `k_w = reproducingKernel w`. Its function is `modelKernel Θ w`. For `h ∈ H²`: `⟪Θh, k⟫ = conj⟪k_w, Θh⟫ - conj(Θ(w))⟪Θh, Θk_w⟫ = conj(Θ(w)h(w)) - conj(Θ(w))conj(h(w)) = 0`. For `f ∈ K_Θ`, `⟪k,f⟫ = f(w) - Θ(w)⟪Θk_w,f⟫ = f(w)`.

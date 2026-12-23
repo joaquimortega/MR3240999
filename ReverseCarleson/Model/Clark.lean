@@ -677,13 +677,8 @@ private lemma exists_mem_clarkPairs_inner_eq (hθ : IsInner θ) {w : ℂ} (hw : 
     ∃ p ∈ clarkPairs θ, ∀ f ∈ modelSpace θ, ⟪p.1, f⟫_ℂ = f.diskFunction w := by
   obtain ⟨k, hk, hkf⟩ := exists_isModelKernel hθ hw
   have hw' : ‖w‖ < 1 := by simpa using hw
-  have hne : ∀ z ∈ closedBall (0 : ℂ) 1, 1 - conj w * z ≠ 0 := fun z hz h0 ↦ by
-    have h1 : ‖conj w * z‖ < 1 := by
-      rw [norm_mul, Complex.norm_conj]
-      rw [mem_closedBall_zero_iff] at hz
-      exact (mul_le_of_le_one_right (norm_nonneg w) hz).trans_lt hw'
-    rw [← sub_eq_zero.1 h0, norm_one] at h1
-    exact lt_irrefl _ h1
+  have hne : ∀ z ∈ closedBall (0 : ℂ) 1, 1 - conj w * z ≠ 0 := fun z hz ↦
+    one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (by simpa using hz) hw'
   have hG : ∀ c : ℂ, InDiscAlgebra fun z ↦ c * (z / (1 - conj w * z)) := fun c ↦ by
     have hd : DifferentiableOn ℂ (fun z ↦ c * (z / (1 - conj w * z))) (closedBall 0 1) :=
       (differentiableOn_id.div ((differentiableOn_id.const_mul _).const_sub 1) hne).const_mul c

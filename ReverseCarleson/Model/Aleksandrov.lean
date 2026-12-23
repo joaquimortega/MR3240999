@@ -31,7 +31,7 @@ weak-star closed subspace (Krein–Smulian, Kolmogorov and Montel). Hence the pa
 in it, so `φ = Θ G`, and Smirnov's theorem gives `φ ∈ Θ H²`, so `φ = 0`.
 
 The paper (A. Hartmann, X. Massaneda, A. Nicolau and J. Ortega-Cerdà, *Reverse Carleson measures
-in Hardy and model spaces*) quotes this theorem of Aleksandrov.
+in Hardy spaces*, MR3240999) quotes this theorem of Aleksandrov.
 
 ## Implementation notes
 

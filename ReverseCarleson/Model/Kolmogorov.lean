@@ -30,7 +30,7 @@ nonnegative ones, and uses that the Cauchy integral `g` of a nonnegative density
 part, so that `‖g‖ ^ q ≤ Re (g ^ q) / cos (q π / 2)`.
 
 The paper (A. Hartmann, X. Massaneda, A. Nicolau and J. Ortega-Cerdà, *Reverse Carleson measures
-in Hardy and model spaces*) quotes Aleksandrov's density theorem; this file is one step of its
+in Hardy spaces*, MR3240999) quotes Aleksandrov's density theorem; this file is one step of its
 proof.
 
 ## Implementation notes

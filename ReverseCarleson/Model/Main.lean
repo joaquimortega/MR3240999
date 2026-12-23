@@ -5,12 +5,26 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
+public import ReverseCarleson.Model.Radial
 public import ReverseCarleson.Model.Origin
 public import ReverseCarleson.Model.Crofoot
 public import ReverseCarleson.Model.Aleksandrov
+public import TauCeti.MeasureTheory.Function.Lp.BoundedContinuous
 
 /-!
 # Theorem 3.1: failure of the reproducing kernel thesis in the model spaces
+
+Theorem 3.1 of Hartmann, Massaneda, Nicolau and Ortega-Cerdà, *Reverse Carleson measures in Hardy
+spaces*, MR3240999: if `Θ` is inner and not a finite Blaschke product, then there is a measure `μ`
+on the circle with an embedding `K_Θ → L²(μ)` that satisfies the reverse inequality on the
+reproducing kernels but not on the whole of `K_Θ` (`theorem3_1`, and `theorem3_1_of_degree` for
+degree at least three).
+
+With `a = Θ(0)`, the Frostman shift of `Θ` vanishes at the origin, so it is `z θ`; the measure is
+the Clark measure of `θ`, and the Crofoot transform carries `K_Θ` onto `K_{z θ}`, where
+`Model/Origin` gives the embedding and the inequality. The function that the embedding sends to `0`
+is the transform of `1 - θ`; the density of the continuous functions then shows that the inequality
+fails for them too.
 
 ## Implementation notes
 
@@ -21,7 +35,7 @@ public import ReverseCarleson.Model.Aleksandrov
 -/
 
 open MeasureTheory Metric Set Filter Topology TauCeti
-open scoped ENNReal ComplexConjugate Real InnerProductSpace
+open scoped ENNReal ComplexConjugate Real InnerProductSpace BoundedContinuousFunction
 
 public noncomputable section
 
@@ -33,17 +47,9 @@ variable {θ : ℂ → ℂ} {a : ℂ} {σ : Measure Circle}
 
 private lemma one_add_conj_mul_ne_zero (ha : ‖a‖ < 1) {u : ℂ} (hu : ‖u‖ ≤ 1) :
     1 + conj a * u ≠ 0 := by
-  intro h
-  have h1 : ‖conj a * u‖ < 1 := by
-    rw [norm_mul, Complex.norm_conj]
-    exact lt_of_le_of_lt (mul_le_of_le_one_right (norm_nonneg _) hu) ha
-  rw [eq_neg_of_add_eq_zero_right h, norm_neg, norm_one] at h1
-  exact lt_irrefl _ h1
-
-private lemma one_sub_conj_mul_ne_zero (ha : ‖a‖ < 1) {u : ℂ} (hu : ‖u‖ ≤ 1) :
-    1 - conj a * u ≠ 0 := by
-  have := one_add_conj_mul_ne_zero ha (u := -u) (by rwa [norm_neg])
-  rwa [mul_neg, ← sub_eq_add_neg] at this
+  have := one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one
+    (z := -u) (by rwa [norm_neg]) ha
+  rwa [mul_neg, sub_neg_eq_add] at this
 
 private lemma sqrt_sq_eq (ha : ‖a‖ < 1) :
     (√(1 - ‖a‖ ^ 2) : ℂ) ^ 2 = 1 - conj a * a := by
@@ -59,34 +65,6 @@ private lemma eventually_mem_ball (ζ : Circle) :
   filter_upwards [Ioo_mem_nhdsLT (zero_lt_one' ℝ)] with r hr
   simpa [abs_of_pos hr.1] using hr.2
 
-private lemma tendsto_radial_of_continuousOn {G : ℂ → ℂ} (hG : ContinuousOn G (closedBall 0 1))
-    (ζ : Circle) : Tendsto (fun r : ℝ ↦ G (r * ζ)) (𝓝[<] 1) (𝓝 (G ζ)) := by
-  have h1 : Tendsto (fun r : ℝ ↦ (r : ℂ) * ζ) (𝓝[<] 1) (𝓝[closedBall 0 1] (ζ : ℂ)) := by
-    refine tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩
-    · have : Continuous fun r : ℝ ↦ (r : ℂ) * ζ := by fun_prop
-      simpa using (this.tendsto 1).mono_left nhdsWithin_le_nhds
-    · filter_upwards [eventually_mem_ball ζ] with r hr using ball_subset_closedBall hr
-  exact (hG ζ (by simp)).tendsto.comp h1
-
-/-- Multiplication by a continuous function on `L²` of a finite measure on the circle. -/
-private lemma exists_mulL [IsFiniteMeasure σ] {m : Circle → ℂ} (hm : Continuous m) :
-    ∃ M : Lp ℂ 2 σ →L[ℂ] Lp ℂ 2 σ, ∀ g, M g =ᵐ[σ] fun ζ ↦ m ζ * g ζ := by
-  obtain ⟨C, hC⟩ := isCompact_univ.exists_bound_of_continuousOn hm.continuousOn
-  have hmem : MemLp m ∞ σ :=
-    memLp_top_of_bound hm.aestronglyMeasurable C (ae_of_all _ fun x ↦ hC x (mem_univ x))
-  refine ⟨(ContinuousLinearMap.mul ℂ ℂ).holderL σ ∞ 2 2 (hmem.toLp m), fun g ↦ ?_⟩
-  filter_upwards [(ContinuousLinearMap.mul ℂ ℂ).coeFn_holder (r := 2) (hmem.toLp m) g,
-    hmem.coeFn_toLp] with ζ h1 h2
-  change ((ContinuousLinearMap.mul ℂ ℂ).holder 2 (hmem.toLp m) g) ζ = _
-  rw [h1, h2]
-  rfl
-
-private lemma diskFunction_sub' (x y : HardySpace) {z : ℂ} (hz : ‖z‖ < 1) :
-    (x - y).diskFunction z = x.diskFunction z - y.diskFunction z := by
-  have h2 := (x - y).diskFunction_add y hz
-  rw [sub_add_cancel] at h2
-  rw [h2, add_sub_cancel_right]
-
 /-- The boundary value of `Θ` on the support of the Clark measure. -/
 private def bdry (a : ℂ) (ζ : Circle) : ℂ := (ζ + a) / (1 + conj a * ζ)
 
@@ -95,14 +73,15 @@ private lemma tendsto_theta_radial (hΘ : IsInner Θ) (ha : ‖a‖ < 1)
     (hζ : Tendsto (fun r : ℝ ↦ θ (r * ζ)) (𝓝[<] 1) (𝓝 1)) :
     Tendsto (fun r : ℝ ↦ Θ (r * ζ)) (𝓝[<] 1) (𝓝 (bdry a ζ)) := by
   have h1 : Tendsto (fun r : ℝ ↦ (r : ℂ) * ζ * θ (r * ζ)) (𝓝[<] 1) (𝓝 ζ) := by
-    have h0 := (tendsto_radial_of_continuousOn (G := fun z ↦ z) continuousOn_id ζ).mul hζ
+    have hid : InDiscAlgebra fun z ↦ z := ⟨continuousOn_id, differentiableOn_id⟩
+    have h0 := (hid.tendstoUniformly_radial.tendsto_at ζ).mul hζ
     rwa [mul_one] at h0
   have h2 := (h1.add_const a).div ((h1.const_mul (conj a)).const_add 1)
     (one_add_conj_mul_ne_zero ha (by simp))
   refine h2.congr' ?_
   filter_upwards [eventually_mem_ball ζ] with r hr
-  have hd := one_sub_conj_mul_ne_zero ha (hΘ.norm_le_one _ hr)
-  have hc : 1 - conj a * a ≠ 0 := one_sub_conj_mul_ne_zero ha ha.le
+  have hd := one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (hΘ.norm_le_one _ hr) ha
+  have hc : 1 - conj a * a ≠ 0 := one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one ha.le ha
   rw [Pi.div_apply, ← h _ hr]
   have e1 : frostmanShift a Θ (r * ζ) + a = (1 - conj a * a) * Θ (r * ζ) /
       (1 - conj a * Θ (r * ζ)) := by
@@ -144,7 +123,7 @@ private lemma ae_eq_of_decomp (hΘ : IsInner Θ) (ha : ‖a‖ < 1)
     field_simp
     ring
   · intro z hz
-    have hd := one_sub_conj_mul_ne_zero ha (hΘ.norm_le_one _ hz)
+    have hd := one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (hΘ.norm_le_one _ hz) ha
     have e : z * θ z = (Θ z - a) / (1 - conj a * Θ z) := (h z hz).symm
     have e' : z * (conj a * G₁ z + G₂ z) / c * θ z = (conj a * G₁ z + G₂ z) / c * (z * θ z) := by
       ring
@@ -166,18 +145,10 @@ private lemma norm_apply_zero_lt_one (hΘ : IsInner Θ) (hB : ¬ IsFiniteBlaschk
     isOpen_ball hΘ.differentiableOn h0 hmax
   exact ⟨Θ 0, Fin.elim0, h1, fun i ↦ i.elim0, fun z hz ↦ by simpa using hcst hz⟩
 
-private lemma norm_sq_eq_integral (g : Lp ℂ 2 σ) : ‖g‖ ^ 2 = ∫ ζ, ‖g ζ‖ ^ 2 ∂σ := by
-  apply Complex.ofReal_injective
-  rw [← integral_complex_ofReal]
-  push_cast
-  refine (inner_self_eq_norm_sq_to_K (𝕜 := ℂ) g).symm.trans ?_
-  rw [L2.inner_def]
-  exact integral_congr_ae (ae_of_all _ fun ζ ↦ inner_self_eq_norm_sq_to_K _)
-
 private lemma inDiscAlgebra_szego {w : ℂ} (hw : ‖w‖ < 1) :
     InDiscAlgebra fun z ↦ (1 - conj w * z)⁻¹ := by
   have h : ∀ z ∈ closedBall (0 : ℂ) 1, 1 - conj w * z ≠ 0 := fun z hz ↦
-    one_sub_conj_mul_ne_zero hw (by simpa using hz)
+    one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (by simpa using hz) hw
   have hd : Differentiable ℂ fun z ↦ 1 - conj w * z := by fun_prop
   exact ⟨hd.continuous.continuousOn.inv₀ h,
     hd.differentiableOn.inv fun z hz ↦ h z (ball_subset_closedBall hz)⟩
@@ -195,7 +166,7 @@ private lemma crofoot_modelKernel (hΘ : IsInner Θ) (ha : ‖a‖ < 1)
   have hc0 : (√(1 - ‖a‖ ^ 2) : ℂ) ≠ 0 := Complex.ofReal_ne_zero.2 (sqrt_pos' ha).ne'
   have hl0 : 1 - a * conj (Θ w) ≠ 0 := by
     have := (map_ne_zero (starRingEnd ℂ)).2
-      (one_sub_conj_mul_ne_zero ha (hΘ.norm_le_one w hw))
+      (one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (hΘ.norm_le_one w hw) ha)
     simpa using this
   refine Subtype.ext (eq_of_eqOn_diskFunction fun z hz ↦ ?_)
   rw [Submodule.coe_smul, HardySpace.diskFunction_smul, hU k hz, hk' hz,
@@ -222,7 +193,7 @@ private lemma norm_sq_apply_modelKernel {Θ' : ℂ → ℂ}
       (differentiableOn_id.const_mul (-t)).mul hsd.2⟩ fun z hz ↦ by
       rw [hk hz, modelKernel, h z hz, hs]
       ring
-  rw [norm_sq_eq_integral]
+  rw [← Lp.integral_norm_sq_eq_norm_sq]
   refine integral_congr_ae ?_
   filter_upwards [key] with ζ hζ
   rw [hζ, hs]
@@ -270,13 +241,8 @@ private lemma exists_one_sub_mem (hθ : IsInner θ) {Θ' : ℂ → ℂ} (hΘ' : 
   have h0 : (0 : ℂ) ∈ ball (0 : ℂ) 1 := mem_ball_self one_pos
   set one : HardySpace := HardySpace.reproducingKernel ⟨0, h0⟩ with hone
   have hval : ∀ z ∈ ball (0 : ℂ) 1,
-      (one - innerMul hθ one).diskFunction z = 1 - θ z := fun z hz ↦ by
-    have hz' : ‖z‖ < 1 := by simpa using hz
-    have e1 : one.diskFunction z = 1 := by
-      rw [hone, HardySpace.diskFunction_reproducingKernel _ hz']
-      simp
-    rw [diskFunction_sub' _ _ hz', diskFunction_innerMul hθ one hz]
-    simp [e1]
+      (one - innerMul hθ one).diskFunction z = 1 - θ z := fun _ hz ↦
+    diskFunction_one_sub_innerMul hθ hz
   have hmem : one - innerMul hθ one ∈ modelSpace Θ' := by
     refine (mem_modelSpace_iff hΘ').2 fun g ↦ ?_
     set x := innerMul isInner_id g with hx
@@ -335,7 +301,7 @@ private lemma exists_ne_zero_apply_crofoot_eq_zero (hΘ : IsInner Θ) (ha : ‖a
     rw [sub_self, mul_zero, zero_div] at hlim
     refine hlim.congr' ?_
     filter_upwards [eventually_mem_ball ζ] with r hr
-    have hd := one_sub_conj_mul_ne_zero ha (hΘ.norm_le_one _ hr)
+    have hd := one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (hΘ.norm_le_one _ hr) ha
     have e := hU (U.symm f₀) hr
     rw [hUg, hf₀v _ hr] at e
     rw [e]
@@ -386,8 +352,8 @@ private lemma ae_eq_and_tendsto_of_decomp (hΘ : IsInner Θ) (ha : ‖a‖ < 1) 
   refine ⟨h1, ?_⟩
   filter_upwards [h1, hσ.ae_tendsto_radial hθ] with ζ e1 e2
   rw [e1]
-  refine ((tendsto_radial_of_continuousOn hG₁.1 ζ).add ((tendsto_radial_of_continuousOn
-    hG₂.1 ζ).mul (tendsto_theta_radial hΘ ha h e2))).congr' ?_
+  refine ((hG₁.tendstoUniformly_radial.tendsto_at ζ).add ((hG₂.tendstoUniformly_radial.tendsto_at
+    ζ).mul (tendsto_theta_radial hΘ ha h e2))).congr' ?_
   filter_upwards [eventually_mem_ball ζ] with r hr
   exact (hf _ hr).symm
 
@@ -432,11 +398,12 @@ theorem theorem3_1_of_degree (hΘ : IsInner Θ) (hB : ∀ n ≤ 2, ¬ IsFiniteBl
   set c : ℂ := (√(1 - ‖a‖ ^ 2) : ℂ)
   have hc0 : c ≠ 0 := Complex.ofReal_ne_zero.2 (sqrt_pos' ha).ne'
   have hd (ζ : Circle) : 1 + conj a * ζ ≠ 0 := one_add_conj_mul_ne_zero ha (by simp)
-  obtain ⟨M, hM⟩ := exists_mulL (σ := σ) (m := fun ζ : Circle ↦ c / (1 + conj a * ζ))
-    (continuous_const.div (by fun_prop) hd)
+  let m : Circle →ᵇ ℂ := .mkOfCompact ⟨fun ζ : Circle ↦ c / (1 + conj a * ζ),
+    continuous_const.div (by fun_prop) hd⟩
+  set M : Lp ℂ 2 σ →L[ℂ] Lp ℂ 2 σ := BoundedContinuousFunction.mulLpL σ 2 m
   set J := M.comp (Ja.comp U.toLinearIsometry.toContinuousLinearMap)
   have hJf (f : modelSpace Θ) : J f =ᵐ[σ] fun ζ : Circle ↦ c / (1 + conj a * ζ) * Ja (U f) ζ :=
-    hM (Ja (U f))
+    BoundedContinuousFunction.coeFn_mulLpL σ 2 m (Ja (U f))
   have hrep := ae_eq_and_tendsto_of_decomp hΘ ha hθ h hσ U hU Ja hJa J hJf
   have hcont (f : modelSpace Θ) (F : ℂ → ℂ) (hF : IsContinuousExtension (f : HardySpace) F) :
       J f =ᵐ[σ] fun ζ : Circle ↦ F ζ := by

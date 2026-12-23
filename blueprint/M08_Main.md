@@ -18,5 +18,10 @@ On the support of `σ`, `θ = 1`, `Θ_a = ζ` and `Θ = (ζ+a)/(1+conj a ζ)`, s
 **`reverse_of_degree_one`.** `dim K_Θ = 1`, `K_Θ = ℂk` for any kernel `k = k_w ≠ 0` (`‖k_w‖² > 0`). `f = ck`: `C‖f‖ = |c|C‖k‖ ≤ |c|N(k) = N(f)`.
 So the sentence of the abstract "the analogue never holds in any model space" needs `dim K_Θ ≥ 2`.
 
+## Implementation notes (`Model/Main.lean`)
+* The multiplication by `c/(1+conj a ζ)` on `L²(σ)` is `BoundedContinuousFunction.mulLpL` (Tau Ceti).
+* The "general helper" is split: `ae_eq_of_decomp` (value of `Jf`) and `ae_eq_and_tendsto_of_decomp` (with the radial limit).
+* `1 - θ` in part 4 is `diskFunction_one_sub_innerMul` of `Model/Radial`.
+
 ## Implementation notes (`Model/FiniteBlaschke.lean`)
 * The bound of `(1-|b_a(w)|²)/(1-|w|²)` used is `(1-|a|²)/(1-|a|)²` (`one_sub_norm_sq_moebius_le`, in `Model/Inner`), equal to `(1+|a|)/(1-|a|)`.

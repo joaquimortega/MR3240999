@@ -10,7 +10,7 @@ Hence `A = U(1 + U^{-1}(A-U))` is invertible (Neumann series; `U^{-1}` has norm 
 - `not_isSamplingPW_removed m`: let `f` be the solution of `f(y_n) = δ_{nm}`. `f ≠ 0`, so `‖f‖ > 0`, and `Σ_{n≠m}|f(y_n)|² = 0`.
 
 ## The kernels (`w = u + iη`)
-**First**: `pwKernel w z = TauCeti.paleyWienerKernel π (conj w) z` (proved in `scratch/rv1_b.lean`). Then `integral_norm_paleyWienerKernel_sq_eq_sinh`, `integral_norm_paleyWienerKernel_ofReal_sq` and `paleyWienerFunction_eq_integral_mul_conj_paleyWienerKernel` of Tau Ceti give the three facts on norm and reproduction.
+**First**: `pwKernel w z = TauCeti.paleyWienerKernel π (conj w) z`. Then `integral_norm_paleyWienerKernel_sq_eq_sinh`, `integral_norm_paleyWienerKernel_ofReal_sq` and `paleyWienerFunction_eq_integral_mul_conj_paleyWienerKernel` of Tau Ceti give the three facts on norm and reproduction.
 **`lineNormSq_pwKernel`.** `sinc(π(z-w)) = (2π)^{-1}∫_{-π}^{π} e^{is(z-w)}ds`, so the density is `φ(s) = (2π)^{-1}e^{-isw}` and `‖·‖² = 2π∫|φ|² = (2π)^{-1}∫_{-π}^{π} e^{2ηs}ds = sinh(2πη)/(2πη)`. For `η = 0` it is `1`. See also `TauCeti.paleyWienerKernel`, `integral_norm_paleyWienerKernel_ofReal_sq`.
 **`pwKernel_normalization`.** With `x = 2π|η|`: `x/sinh x ≃ (1+x)e^{-x}` for `x ≥ 0`: `sinh x ≤ xe^x` and `sinh x ≤ e^x/2` give `x/sinh x ≥ max(1, 2x)e^{-x} ≥ ½(1+x)e^{-x}`; and `sinh x = (e^x/2)(1-e^{-2x}) ≥ (e^x/2)(2x/(1+2x))` gives `x/sinh x ≤ (1+2x)e^{-x}`.
 **`pwKernel_reproducing`.** The kernel at `w` in the sense of Hilbert spaces is `sinc(π(z - conj w))`: `∫ f(x) conj(k(x))dx = 2π∫φ(s)·(2π)^{-1} e^{isw} ds = f(w)`. (The paper writes `K_λ` with `λ` instead of `conj λ`: the same family.)

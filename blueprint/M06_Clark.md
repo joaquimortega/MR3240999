@@ -44,3 +44,9 @@ Remark: this is where the decomposition of the paper is needed: for `f` continuo
 * The Herglotz measure of `(1+g)/(1-g)`, `|g| ≤ 1`, `g ≠ 1`, is one lemma, used for `g = θ` and `g = sθ`; `s → 1⁻` is taken along a sequence.
 * SIMPLIFICATION: in step 4 the triangle inequality in `L²` is replaced by `|b+c|² ≤ (1+δ)|b|² + (1+δ⁻¹)|c|²`, then `δ → 0`; no square roots.
 * The embedding is `IsClarkMeasure.exists_embedding_smul` (followed by a unimodular multiplier, also used in `Model/Origin`). `𝒟` is replaced by the submodule of the pairs `(f, G₁+G₂)` in `H² × C(T)`, so no choice of `G₁, G₂` and no separate well-definedness argument is needed.
+## Implementation notes (`Model/Radial.lean`, `Model/Origin.lean`)
+* `Radial`: the proof is in three private steps: `P(r_n e(t)) → 0` almost everywhere (`exists_seq_tendsto_ae_poissonRe_zero`), `σ ⟂ m` (`mutuallySingular_circleLebesgue`), `P(rζ) → ∞` `σ`-a.e. (`ae_tendsto_poissonRe_atTop`). The function `x = 1-θ ∈ H²` is `1 - innerMul θ 1` (public `diskFunction_one_sub_innerMul`, also used in `Model/Main`), and `P → ∞` is used in (c) through `P·|1-θ| ≤ 2`.
+* `Radial` uses the a.e. statement `TendstoInMeasure.exists_seq_tendsto_ae` (not the primed version).
+* `Origin` imports `Model/Clark` and not `Model/Radial`; `Model/Main` imports `Radial` itself.
+* `exists_le_integral_modelKernel`: the two cases are the private lemmas `div_four_le_integral_of_le` (large norms: `I² ≥ N²/4`) and `integral_norm_sub_sq_div_le` with `exists_pos_le_integral_norm_sub_sq` (bounded norms).
+
