@@ -37,3 +37,10 @@ Remark: this is where the decomposition of the paper is needed: for `f` continuo
 *Large norms* (paper): `k_w^Θ = k_w^θ + conj(θ(w))θ`, orthogonal; `N(w)² = ‖k_w^θ‖² + |θ(w)|²`, so `‖k_w^θ‖ ≥ N(w) - 1`. `Jk_w^Θ = J₁k_w^θ + conj(θ(w))·1`, where `J₁k_w^θ` has values `(1-conj(θ(w)))/(1-conj w ζ)` and `∫|1-θ(w)|²/|1-conj w ζ|²dσ = |1-θ(w)|² P(w)/(1-|w|²) = (1-|θ(w)|²)/(1-|w|²) = ‖k_w^θ‖²` (definition of the Clark measure: no embedding needed). So `I(w) ≥ N(w) - 1 - A ≥ N(w)/2` if `N(w) ≥ R := 2(1+A)`.
 *Bounded norms.* `|1-conj w ζ| ≤ 2`, so `I(w)² ≥ ¼∫|1-conj(Θ(w))ζ|²dσ = ¼∫|ζ-Θ(w)|²dσ ≥ v/4`, `v = min_{|u|≤1}∫|ζ-u|²dσ(ζ)`. The integral is continuous in `u` and positive for each `u`, because `σ` is not concentrated at `u` (nor zero); so `v > 0`. If `N(w) ≤ R`, `I(w) ≥ (√v/(2R))N(w)`.
 *Difference with the paper*: the paper takes `λ_n → λ₀` in the closed disc and the kernel `k_{λ₀}^Θ` at a boundary point, which "is correctly defined and belongs to `K_Θ`" by a theorem on angular derivatives that is not quoted. Using compactness only for the value `u = Θ(λ)` avoids the boundary kernels.
+
+## Implementation notes (`Model/Clark.lean`)
+* The case `θ ≡ 1` is `IsInner.eqOn_one_or_ne_one`, `IsClarkMeasure.eq_zero_of_eqOn_one`, `eq_zero_of_mem_modelSpace_of_eqOn_one`.
+* The dilation helper is `tendsto_integral_radial_mul_re`, stated directly for integrals of uniformly convergent functions against the densities `Re F(r·)` (so steps 1 of the identity and the weak convergence are one statement).
+* The Herglotz measure of `(1+g)/(1-g)`, `|g| ≤ 1`, `g ≠ 1`, is one lemma, used for `g = θ` and `g = sθ`; `s → 1⁻` is taken along a sequence.
+* SIMPLIFICATION: in step 4 the triangle inequality in `L²` is replaced by `|b+c|² ≤ (1+δ)|b|² + (1+δ⁻¹)|c|²`, then `δ → 0`; no square roots.
+* The embedding is `IsClarkMeasure.exists_embedding_smul` (followed by a unimodular multiplier, also used in `Model/Origin`). `𝒟` is replaced by the submodule of the pairs `(f, G₁+G₂)` in `H² × C(T)`, so no choice of `G₁, G₂` and no separate well-definedness argument is needed.
