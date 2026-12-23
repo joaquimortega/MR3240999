@@ -36,15 +36,13 @@ theorem le_lintegral_of_le_rnDeriv (hp : 1 < p) {C : ℝ}
     {f : ℂ → ℂ} (hf : DifferentiableOn ℂ f (ball 0 1)) (hc : ContinuousOn f (closedBall 0 1)) :
     ENNReal.ofReal (2 * π * C) * hardyNorm p f ^ p ≤ ∫⁻ z, ‖f z‖ₑ ^ p ∂μ := by
   have hp0 : 0 < p := by linarith
-  have hpow : hardyNorm p f ^ p = hardyNormPow p f := by
-    rw [hardyNorm, one_div, ENNReal.rpow_inv_rpow hp0.ne']
   have hle : ENNReal.ofReal C • arcLength ≤ μ := by
     rw [← withDensity_const]
     exact (withDensity_mono h).trans
       ((Measure.withDensity_rnDeriv_le _ _).trans Measure.restrict_le_self)
   calc ENNReal.ofReal (2 * π * C) * hardyNorm p f ^ p
       = ENNReal.ofReal C * ∫⁻ z, ‖f z‖ₑ ^ p ∂arcLength := by
-        rw [lintegral_arcLength hp0 hf hc, hpow, ENNReal.ofReal_mul (by positivity)]
+        rw [lintegral_arcLength hp0 hf hc, hardyNorm_rpow hp0, ENNReal.ofReal_mul (by positivity)]
         ring
     _ = ∫⁻ z, ‖f z‖ₑ ^ p ∂(ENNReal.ofReal C • arcLength) := by
         rw [lintegral_smul_measure, smul_eq_mul]
@@ -68,21 +66,9 @@ theorem theorem2_1 (hp : 1 < p) (hμ : μ (closedBall 0 1)ᶜ = 0) :
   tfae_have 1 → 2 := by
     rintro ⟨C, hC, h⟩
     refine ⟨C, hC, fun w hw ↦ ?_⟩
-    have hne : ∀ z ∈ closedBall (0 : ℂ) 1, 1 - conj w * z ≠ 0 := by
-      intro z hz h0
-      rw [sub_eq_zero] at h0
-      have := congrArg norm h0
-      rw [norm_one, norm_mul, Complex.norm_conj] at this
-      rw [mem_ball_zero_iff] at hw
-      rw [mem_closedBall_zero_iff] at hz
-      have : ‖w‖ * ‖z‖ ≤ ‖w‖ := mul_le_of_le_one_right (norm_nonneg _) hz
-      linarith
-    have hd : DifferentiableOn ℂ (szegoKernel w) (ball 0 1) := by
-      refine DifferentiableOn.inv ?_ fun z hz ↦ hne z (ball_subset_closedBall hz)
-      fun_prop
-    have hc : ContinuousOn (szegoKernel w) (closedBall 0 1) := by
-      refine ContinuousOn.inv₀ ?_ hne
-      fun_prop
+    have hw' : ‖w‖ < 1 := mem_ball_zero_iff.1 hw
+    have hd := differentiableOn_szegoKernel hw'
+    have hc := continuousOn_szegoKernel hw'
     have hk := h _ (isHardy_of_continuousOn hp0 hd hc) hc
     obtain ⟨hN0, hNt⟩ := hardyNorm_szegoKernel_pos_lt_top hp hw
     set N := hardyNorm p (szegoKernel w) with hN

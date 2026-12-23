@@ -5,7 +5,7 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import ReverseCarleson.Defs
+public import ReverseCarleson.Hardy.Circle
 public import Mathlib.MeasureTheory.Covering.Besicovitch
 
 /-!
@@ -32,35 +32,8 @@ namespace ReverseCarleson
 
 variable {μ : Measure ℂ} [IsFiniteMeasure μ] {C : ℝ}
 
-private lemma continuous_circlePoint : Continuous circlePoint := by
-  unfold circlePoint; fun_prop
-
-private lemma norm_circlePoint (θ : ℝ) : ‖circlePoint θ‖ = 1 :=
-  Complex.norm_exp_ofReal_mul_I θ
-
-private lemma periodic_circlePoint : Function.Periodic circlePoint (2 * π) := fun θ ↦ by
-  simp only [circlePoint, Complex.ofReal_add, add_mul, Complex.ofReal_mul, Complex.ofReal_ofNat,
-    Complex.exp_add, Complex.exp_two_pi_mul_I, mul_one]
-
-private lemma injOn_circlePoint (a : ℝ) : InjOn circlePoint (Ico a (a + 2 * π)) := by
-  intro s hs t ht h
-  obtain ⟨n, hn⟩ := Complex.exp_eq_exp_iff_exists_int.1 h
-  have h' : s = t + n * (2 * π) := by simpa using congrArg Complex.im hn
-  have h1 : (n : ℝ) < 1 := by
-    by_contra hc
-    nlinarith [Real.pi_pos, hs.2, ht.1, not_lt.1 hc]
-  have h2 : (-1 : ℝ) < n := by
-    by_contra hc
-    nlinarith [Real.pi_pos, hs.1, ht.2, not_lt.1 hc]
-  have h3 : n < 1 := by exact_mod_cast h1
-  have h4 : -1 < n := by exact_mod_cast h2
-  have h5 : n = 0 := by omega
-  simpa [h5] using h'
-
-private lemma isFiniteMeasure_arcLength : IsFiniteMeasure arcLength := by
+private instance : IsFiniteMeasure arcLength := by
   unfold arcLength; infer_instance
-
-attribute [local instance] isFiniteMeasure_arcLength
 
 private lemma arcLength_compl_sphere : arcLength (sphere (0 : ℂ) 1)ᶜ = 0 := by
   rw [arcLength, Measure.map_apply continuous_circlePoint.measurable
@@ -73,20 +46,8 @@ private lemma arcLength_compl_sphere : arcLength (sphere (0 : ℂ) 1)ᶜ = 0 := 
 private lemma arcLength_closedArc {a b : ℝ} (hb : b < a + 2 * π) :
     arcLength (circlePoint '' Icc a b) = ENNReal.ofReal (b - a) := by
   have hm : MeasurableSet (circlePoint '' Icc a b) :=
-    (isCompact_Icc.image continuous_circlePoint).measurableSet
-  have hshift : ∫⁻ θ in Ioc 0 (2 * π), (circlePoint '' Icc a b).indicator 1 (circlePoint θ) =
-      ∫⁻ θ in Ioc a (a + 2 * π), (circlePoint '' Icc a b).indicator (1 : ℂ → ℝ≥0∞)
-        (circlePoint θ) := by
-    have h0 := isAddFundamentalDomain_Ioc Real.two_pi_pos 0
-    have ha := isAddFundamentalDomain_Ioc Real.two_pi_pos a
-    rw [zero_add] at h0
-    refine h0.setLIntegral_eq ha
-      (fun θ ↦ (circlePoint '' Icc a b).indicator (1 : ℂ → ℝ≥0∞) (circlePoint θ)) fun g x ↦ ?_
-    obtain ⟨n, hn⟩ := AddSubgroup.mem_zmultiples_iff.1 g.property
-    have : circlePoint (g +ᵥ x) = circlePoint x := by
-      rw [AddSubgroup.vadd_def, vadd_eq_add, ← hn, add_comm]
-      exact periodic_circlePoint.zsmul n x
-    simp only [this]
+    (isCompact_image_circlePoint_Icc a b).measurableSet
+  have hshift := setLIntegral_circlePoint ((circlePoint '' Icc a b).indicator 1) a
   have hpre : (circlePoint ⁻¹' (circlePoint '' Icc a b) ∩ Ico a (a + 2 * π) : Set ℝ)
       = Icc a b := by
     refine Subset.antisymm (fun θ ⟨⟨t, ht, e⟩, hθ⟩ ↦ ?_) fun θ hθ ↦
@@ -102,6 +63,13 @@ private lemma arcLength_closedArc {a b : ℝ} (hb : b < a + 2 * π) :
   rw [arcLength, Measure.map_apply continuous_circlePoint.measurable hm,
     hshift, Measure.restrict_apply hm', hpre,
     Real.volume_Icc]
+
+/-- The half-angle of the arc cut on the circle by a small disc centred on it. -/
+private lemma two_mul_arcsin_mem_Ioo {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) :
+    2 * Real.arcsin (r / 2) ∈ Ioo 0 π := by
+  have h0 := Real.arcsin_pos.2 (show 0 < r / 2 by linarith [hr.1])
+  have h1 := Real.arcsin_lt_pi_div_two.2 (show r / 2 < 1 by linarith [hr.2])
+  exact ⟨by linarith, by linarith⟩
 
 /-- The part of the circle in a small disc centred on it is a closed arc. -/
 private lemma closedBall_inter_sphere (θ : ℝ) {r : ℝ} (hr : r ∈ Ioo (0 : ℝ) 1) :
@@ -136,9 +104,7 @@ private lemma closedBall_inter_sphere (θ : ℝ) {r : ℝ} (hr : r ∈ Ioo (0 : 
     · intro h'
       have := h.1 (by linarith)
       linarith
-  have hδπ : 2 * Real.arcsin (r / 2) < π := by
-    have := Real.arcsin_lt_pi_div_two.2 (show r / 2 < 1 by linarith [hr.2])
-    linarith
+  have hδπ := (two_mul_arcsin_mem_Ioo hr).2
   ext z
   constructor
   · rintro ⟨hz, hz1⟩
@@ -164,87 +130,69 @@ private lemma closedBall_inter_sphere (θ : ℝ) {r : ℝ} (hr : r ∈ Ioo (0 : 
     have := (hkey (t - θ) (hu.trans hδπ.le)).2 hu
     rwa [← hdist, add_sub_cancel] at this
 
-/-- A lower bound for the Carleson windows gives the same lower bound for the measure of the closed
-arcs of the circle. -/
-theorem le_measure_closedArc
+omit [IsFiniteMeasure μ] in
+/-- The lower bound for the windows passes to the windows of height `(b - a) / (n + 1)` of a closed
+arc: it is cut into `n + 1` arcs of that length, whose windows are disjoint. -/
+private lemma le_measure_window_closedArc
     (h : ∀ I ℓ, IsArc I ℓ → ENNReal.ofReal (C * ℓ) ≤ μ (window I ℓ)) {a b : ℝ} (hab : a < b)
-    (hb : b ≤ a + 2 * π) :
-    ENNReal.ofReal (C * (b - a)) ≤ μ (circlePoint '' Icc a b) := by
+    (hb : b ≤ a + 2 * π) (n : ℕ) :
+    ENNReal.ofReal (C * (b - a)) ≤ μ (window (circlePoint '' Icc a b) ((b - a) / (n + 1))) := by
   set J : Set ℂ := circlePoint '' Icc a b
   set ℓ := b - a
   have hℓ0 : 0 < ℓ := by linarith
-  have hwin : ∀ n : ℕ, ENNReal.ofReal (C * ℓ) ≤ μ (window J (ℓ / (n + 1))) := by
-    intro n
-    set d := ℓ / (n + 1) with hd
-    have hd0 : 0 < d := by positivity
-    have hNd : ((n : ℝ) + 1) * d = ℓ := by rw [hd]; field_simp
-    set I : ℕ → Set ℂ := fun k ↦ circlePoint '' Ioo (a + k * d) (a + (k + 1) * d)
-    have hsub : ∀ k < n + 1, Ioo (a + k * d) (a + (k + 1) * d) ⊆ Ioo a b := by
-      intro k hk
-      have h1 : (k : ℝ) + 1 ≤ n + 1 := by exact_mod_cast hk
-      have h2 := mul_le_mul_of_nonneg_right h1 hd0.le
-      have h3 : 0 ≤ (k : ℝ) * d := by positivity
-      exact Ioo_subset_Ioo (by linarith) (by linarith)
-    have harc : ∀ k < n + 1, IsArc (I k) d := by
-      intro k _
-      have h1 : d ≤ ℓ := div_le_self hℓ0.le (by simp)
-      exact ⟨a + k * d, a + (k + 1) * d, by linarith, by linarith, by ring, Subset.rfl,
-        image_mono Ioo_subset_Icc_self⟩
-    have hmeas : ∀ k < n + 1, MeasurableSet (window (I k) d) := by
-      intro k hk
-      have hIm : MeasurableSet (I k) := by
-        refine measurableSet_Ioo.image_of_continuousOn_injOn continuous_circlePoint.continuousOn
-          ((injOn_circlePoint a).mono fun t ht ↦ ?_)
-        have := hsub k hk ht
-        exact ⟨this.1.le, this.2.trans_le hb⟩
-      have hg : Measurable fun z : ℂ ↦ z / (‖z‖ : ℂ) := by fun_prop
-      exact (measurableSet_le measurable_const measurable_norm).inter
-        ((measurableSet_le measurable_norm measurable_const).inter (hg hIm))
-    have hdisj : Set.PairwiseDisjoint ↑(Finset.range (n + 1)) fun k ↦ window (I k) d := by
-      intro k hk j hj hkj
-      rw [Finset.coe_range, mem_Iio] at hk hj
-      refine disjoint_left.2 fun z hzk hzj ↦ hkj ?_
-      obtain ⟨s, hs, es⟩ := hzk.2.2
-      obtain ⟨t, ht, et⟩ := hzj.2.2
-      have hs' := hsub k hk hs
-      have ht' := hsub j hj ht
-      have hst : s = t := injOn_circlePoint a ⟨hs'.1.le, hs'.2.trans_le hb⟩
-        ⟨ht'.1.le, ht'.2.trans_le hb⟩ (es.trans et.symm)
-      subst hst
-      have h1 : (k : ℝ) < j + 1 :=
-        lt_of_mul_lt_mul_right (by linarith [hs.1, ht.2]) hd0.le
-      have h2 : (j : ℝ) < k + 1 :=
-        lt_of_mul_lt_mul_right (by linarith [hs.2, ht.1]) hd0.le
-      have h3 : k < j + 1 := by exact_mod_cast h1
-      have h4 : j < k + 1 := by exact_mod_cast h2
-      omega
-    have hunion : (⋃ k ∈ Finset.range (n + 1), window (I k) d) ⊆ window J d := by
-      refine iUnion₂_subset fun k hk z hz ↦ ⟨hz.1, hz.2.1, ?_⟩
-      exact image_mono ((hsub k (Finset.mem_range.1 hk)).trans Ioo_subset_Icc_self) hz.2.2
-    calc ENNReal.ofReal (C * ℓ)
-        = ∑ _k ∈ Finset.range (n + 1), ENNReal.ofReal (C * d) := by
-          rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul, ← ENNReal.ofReal_natCast,
-            ← ENNReal.ofReal_mul (Nat.cast_nonneg _), ← hNd]
-          push_cast
-          ring_nf
-      _ ≤ ∑ k ∈ Finset.range (n + 1), μ (window (I k) d) :=
-          Finset.sum_le_sum fun k hk ↦ h _ _ (harc k (Finset.mem_range.1 hk))
-      _ = μ (⋃ k ∈ Finset.range (n + 1), window (I k) d) :=
-          (measure_biUnion_finset hdisj fun k hk ↦ hmeas k (Finset.mem_range.1 hk)).symm
-      _ ≤ μ (window J d) := measure_mono hunion
-  have hJm : MeasurableSet J := (isCompact_Icc.image continuous_circlePoint).measurableSet
-  have hg : Measurable fun z : ℂ ↦ z / (‖z‖ : ℂ) := by fun_prop
-  have hWm : ∀ d, MeasurableSet (window J d) := fun d ↦
-    (measurableSet_le measurable_const measurable_norm).inter
-      ((measurableSet_le measurable_norm measurable_const).inter (hg hJm))
-  have hanti : Antitone fun n : ℕ ↦ window J (ℓ / (n + 1)) := by
-    intro m n hmn z hz
-    refine ⟨le_trans ?_ hz.1, hz.2⟩
-    have : ℓ / (n + 1) ≤ ℓ / (m + 1) := by gcongr
-    linarith
-  have hlim := tendsto_measure_iInter_atTop (μ := μ)
-    (fun n : ℕ ↦ (hWm (ℓ / (n + 1))).nullMeasurableSet) hanti ⟨0, measure_ne_top _ _⟩
-  refine (ge_of_tendsto' hlim hwin).trans (measure_mono fun z hz ↦ ?_)
+  set d := ℓ / (n + 1) with hd
+  have hd0 : 0 < d := by positivity
+  have hNd : ((n : ℝ) + 1) * d = ℓ := by rw [hd]; field_simp
+  set I : ℕ → Set ℂ := fun k ↦ circlePoint '' Ioo (a + k * d) (a + (k + 1) * d)
+  have hsub : ∀ k < n + 1, Ioo (a + k * d) (a + (k + 1) * d) ⊆ Ioo a b := by
+    intro k hk
+    have h1 : (k : ℝ) + 1 ≤ n + 1 := by exact_mod_cast hk
+    have h2 := mul_le_mul_of_nonneg_right h1 hd0.le
+    have h3 : 0 ≤ (k : ℝ) * d := by positivity
+    exact Ioo_subset_Ioo (by linarith) (by linarith)
+  have harc : ∀ k < n + 1, IsArc (I k) d := by
+    intro k _
+    have h1 : d ≤ ℓ := div_le_self hℓ0.le (by simp)
+    exact ⟨a + k * d, a + (k + 1) * d, by linarith, by linarith, by ring, Subset.rfl,
+      image_mono Ioo_subset_Icc_self⟩
+  have hmeas (k : ℕ) : MeasurableSet (window (I k) d) :=
+    measurableSet_window (measurableSet_of_arc Subset.rfl (image_mono Ioo_subset_Icc_self)) d
+  have hdisj : Set.PairwiseDisjoint ↑(Finset.range (n + 1)) fun k ↦ window (I k) d := by
+    intro k hk j hj hkj
+    rw [Finset.coe_range, mem_Iio] at hk hj
+    refine disjoint_left.2 fun z hzk hzj ↦ hkj ?_
+    obtain ⟨s, hs, es⟩ := hzk.2.2
+    obtain ⟨t, ht, et⟩ := hzj.2.2
+    have hs' := hsub k hk hs
+    have ht' := hsub j hj ht
+    have hst : s = t := injOn_circlePoint a ⟨hs'.1.le, hs'.2.trans_le hb⟩
+      ⟨ht'.1.le, ht'.2.trans_le hb⟩ (es.trans et.symm)
+    subst hst
+    have h1 : (k : ℝ) < j + 1 :=
+      lt_of_mul_lt_mul_right (by linarith [hs.1, ht.2]) hd0.le
+    have h2 : (j : ℝ) < k + 1 :=
+      lt_of_mul_lt_mul_right (by linarith [hs.2, ht.1]) hd0.le
+    have h3 : k < j + 1 := by exact_mod_cast h1
+    have h4 : j < k + 1 := by exact_mod_cast h2
+    omega
+  have hunion : (⋃ k ∈ Finset.range (n + 1), window (I k) d) ⊆ window J d := by
+    refine iUnion₂_subset fun k hk z hz ↦ ⟨hz.1, hz.2.1, ?_⟩
+    exact image_mono ((hsub k (Finset.mem_range.1 hk)).trans Ioo_subset_Icc_self) hz.2.2
+  calc ENNReal.ofReal (C * ℓ)
+      = ∑ _k ∈ Finset.range (n + 1), ENNReal.ofReal (C * d) := by
+        rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul, ← ENNReal.ofReal_natCast,
+          ← ENNReal.ofReal_mul (Nat.cast_nonneg _), ← hNd]
+        push_cast
+        ring_nf
+    _ ≤ ∑ k ∈ Finset.range (n + 1), μ (window (I k) d) :=
+        Finset.sum_le_sum fun k hk ↦ h _ _ (harc k (Finset.mem_range.1 hk))
+    _ = μ (⋃ k ∈ Finset.range (n + 1), window (I k) d) :=
+        (measure_biUnion_finset hdisj fun k _ ↦ hmeas k).symm
+    _ ≤ μ (window J d) := measure_mono hunion
+
+/-- The windows of `J` of height `ℓ / (n + 1)` shrink to a subset of `J`. -/
+private lemma iInter_window_subset (J : Set ℂ) (ℓ : ℝ) : ⋂ n : ℕ, window J (ℓ / (n + 1)) ⊆ J := by
+  intro z hz
   rw [mem_iInter] at hz
   have h1 : 1 ≤ ‖z‖ := by
     have ht : Tendsto (fun n : ℕ ↦ 1 - ℓ / (n + 1)) atTop (𝓝 (1 - 0)) := by
@@ -257,6 +205,26 @@ theorem le_measure_closedArc
   have h3 := (hz 0).2.2
   rwa [h2, Complex.ofReal_one, div_one] at h3
 
+/-- A lower bound for the Carleson windows gives the same lower bound for the measure of the closed
+arcs of the circle. -/
+theorem le_measure_closedArc
+    (h : ∀ I ℓ, IsArc I ℓ → ENNReal.ofReal (C * ℓ) ≤ μ (window I ℓ)) {a b : ℝ} (hab : a < b)
+    (hb : b ≤ a + 2 * π) :
+    ENNReal.ofReal (C * (b - a)) ≤ μ (circlePoint '' Icc a b) := by
+  set J : Set ℂ := circlePoint '' Icc a b
+  set ℓ := b - a
+  have hJm : MeasurableSet J := (isCompact_image_circlePoint_Icc a b).measurableSet
+  have hanti : Antitone fun n : ℕ ↦ window J (ℓ / (n + 1)) := by
+    intro m n hmn z hz
+    refine ⟨le_trans ?_ hz.1, hz.2⟩
+    have : ℓ / (n + 1) ≤ ℓ / (m + 1) := by gcongr
+    linarith
+  have hlim := tendsto_measure_iInter_atTop (μ := μ)
+    (fun n : ℕ ↦ (measurableSet_window hJm (ℓ / (n + 1))).nullMeasurableSet) hanti
+    ⟨0, measure_ne_top _ _⟩
+  exact (ge_of_tendsto' hlim fun n ↦ le_measure_window_closedArc h hab hb n).trans
+    (measure_mono (iInter_window_subset J ℓ))
+
 /-- **Theorem 2.1, (3) ⟹ (4)**, with the same constant. -/
 theorem le_rnDeriv_of_le_window
     (h : ∀ I ℓ, IsArc I ℓ → ENNReal.ofReal (C * ℓ) ≤ μ (window I ℓ)) :
@@ -264,19 +232,11 @@ theorem le_rnDeriv_of_le_window
   have hsph : ∀ᵐ x ∂arcLength, x ∈ sphere (0 : ℂ) 1 := arcLength_compl_sphere
   filter_upwards [Besicovitch.ae_tendsto_rnDeriv (μ.restrict (sphere 0 1)) arcLength, hsph]
     with x hx hx1
-  obtain ⟨θ, rfl⟩ : ∃ θ, circlePoint θ = x := by
-    refine ⟨x.arg, ?_⟩
-    have := Complex.norm_mul_exp_arg_mul_I x
-    rwa [mem_sphere_zero_iff_norm.1 hx1, Complex.ofReal_one, one_mul] at this
+  obtain ⟨θ, rfl⟩ := exists_circlePoint_eq hx1
   refine ge_of_tendsto hx ?_
   filter_upwards [Ioo_mem_nhdsGT one_pos] with r hr
+  obtain ⟨hδ0, hδπ⟩ := two_mul_arcsin_mem_Ioo hr
   set δ := 2 * Real.arcsin (r / 2)
-  have hδ0 : 0 < δ := by
-    have := Real.arcsin_pos.2 (show 0 < r / 2 by linarith [hr.1])
-    linarith
-  have hδπ : δ < π := by
-    have := Real.arcsin_lt_pi_div_two.2 (show r / 2 < 1 by linarith [hr.2])
-    linarith
   have hab : θ - δ < θ + δ := by linarith
   have hb : θ + δ < θ - δ + 2 * π := by linarith
   have harc : arcLength (closedBall (circlePoint θ) r) = ENNReal.ofReal (θ + δ - (θ - δ)) := by
@@ -334,17 +294,9 @@ theorem restrict_sphere_le_of_carleson
   swap
   · rw [Measure.restrict_apply isClosed_sphere.measurableSet.compl, compl_inter_self,
       measure_empty]
-  obtain ⟨θ, rfl⟩ : ∃ θ, circlePoint θ = x := by
-    refine ⟨x.arg, ?_⟩
-    have := Complex.norm_mul_exp_arg_mul_I x
-    rwa [mem_sphere_zero_iff_norm.1 hx, Complex.ofReal_one, one_mul] at this
+  obtain ⟨θ, rfl⟩ := exists_circlePoint_eq hx
+  obtain ⟨hδ0, hδπ⟩ := two_mul_arcsin_mem_Ioo hr
   set δ := 2 * Real.arcsin (r / 2)
-  have hδ0 : 0 < δ := by
-    have := Real.arcsin_pos.2 (show 0 < r / 2 by linarith [hr.1])
-    linarith
-  have hδπ : δ < π := by
-    have := Real.arcsin_lt_pi_div_two.2 (show r / 2 < 1 by linarith [hr.2])
-    linarith
   have hab : θ - δ < θ + δ := by linarith
   have hb : θ + δ < θ - δ + 2 * π := by linarith
   have hpos : 0 ≤ θ + δ - (θ - δ) := by linarith

@@ -5,7 +5,9 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import ReverseCarleson.Defs
+public import ReverseCarleson.Hardy.Circle
+public import TauCeti.Analysis.Complex.Basic
+public import TauCeti.Analysis.Complex.Conformal.PseudoHyperbolic
 public import AnalysisToolkit.CirclePolynomials.Arcs
 public import AnalysisToolkit.CirclePolynomials.Hardy
 public import TauCeti.Analysis.Complex.Poisson.InverseSquare
@@ -79,9 +81,9 @@ theorem hardyNormPow_eq_circleAverage (hp : 0 < p) (hf : DifferentiableOn ℂ f 
 theorem lintegral_arcLength (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball 0 1))
     (hc : ContinuousOn f (closedBall 0 1)) :
     ∫⁻ z, ‖f z‖ₑ ^ p ∂arcLength = ENNReal.ofReal (2 * π) * hardyNormPow p f := by
-  have hcp : Continuous circlePoint := by unfold circlePoint; fun_prop
-  have hmem : ∀ θ, circlePoint θ ∈ sphere (0 : ℂ) 1 := fun θ ↦ by
-    simp [circlePoint, Complex.norm_exp_ofReal_mul_I]
+  have hcp := continuous_circlePoint
+  have hmem : ∀ θ, circlePoint θ ∈ sphere (0 : ℂ) 1 := fun θ ↦
+    mem_sphere_zero_iff_norm.2 (norm_circlePoint θ)
   have hae : ∀ᵐ z ∂arcLength, z ∈ sphere (0 : ℂ) 1 := by
     unfold arcLength
     exact (ae_map_iff hcp.aemeasurable isClosed_sphere.measurableSet).2
@@ -101,7 +103,7 @@ theorem lintegral_arcLength (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball 0 1)
       = ∫ θ in Ioc 0 (2 * π), ‖f (circlePoint θ)‖ ^ p := by
     rw [Real.circleAverage_def, smul_eq_mul, mul_inv_cancel_left₀ (by positivity),
       intervalIntegral.integral_of_le h2]
-    simp [circleMap, circlePoint]
+    simp only [circlePoint_eq_circleMap]
   rw [hint, ofReal_integral_eq_lintegral_ofReal
     (hg.integrableOn_Icc.mono_set Ioc_subset_Icc_self)
     (Eventually.of_forall fun θ ↦ by positivity)]
@@ -114,6 +116,123 @@ theorem isHardy_of_continuousOn (hp : 0 < p) (hf : DifferentiableOn ℂ f (ball 
   refine ⟨hf, ?_⟩
   rw [hardyNorm, hardyNormPow_eq_circleAverage hp hf hc]
   exact ENNReal.rpow_lt_top_of_nonneg (by positivity) ENNReal.ofReal_ne_top
+
+/-- The `p`-th power of the norm is `hardyNormPow`. -/
+lemma hardyNorm_rpow (hp : 0 < p) (f : ℂ → ℂ) : hardyNorm p f ^ p = hardyNormPow p f := by
+  rw [hardyNorm, one_div, ENNReal.rpow_inv_rpow hp.ne']
+
+/-- The reproducing kernel of a point of the disc is holomorphic in the disc. -/
+lemma differentiableOn_szegoKernel {w : ℂ} (hw : ‖w‖ < 1) :
+    DifferentiableOn ℂ (szegoKernel w) (ball 0 1) := by
+  unfold szegoKernel
+  exact DifferentiableOn.inv (by fun_prop) fun z hz ↦
+    one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (mem_ball_zero_iff.1 hz).le hw
+
+/-- The reproducing kernel of a point of the disc is continuous on the closed disc. -/
+lemma continuousOn_szegoKernel {w : ℂ} (hw : ‖w‖ < 1) :
+    ContinuousOn (szegoKernel w) (closedBall 0 1) := by
+  unfold szegoKernel
+  exact ContinuousOn.inv₀ (by fun_prop) fun z hz ↦
+    one_sub_conj_mul_ne_zero_of_norm_le_one_of_norm_lt_one (mem_closedBall_zero_iff.1 hz) hw
+
+/-- For `0 ≤ ρ`, the point `ρ e^{is}` is at distance at least `1 - ρ` from `1`. -/
+private lemma one_sub_le_norm_one_sub_mul_exp {ρ : ℝ} (hρ : 0 ≤ ρ) (s : ℝ) :
+    1 - ρ ≤ ‖1 - ρ * Complex.exp (s * Complex.I)‖ := by
+  have h := norm_sub_norm_le (1 : ℂ) (ρ * Complex.exp (s * Complex.I))
+  rwa [norm_one, norm_mul, Complex.norm_exp_ofReal_mul_I, Complex.norm_real, mul_one,
+    Real.norm_of_nonneg hρ] at h
+
+/-- For `0 ≤ ρ ≤ 1` and `0 ≤ s ≤ π`, the point `ρ e^{is}` is at distance at least `s / π`
+from `1`. -/
+private lemma div_pi_le_norm_one_sub_mul_exp {ρ s : ℝ} (hρ0 : 0 ≤ ρ) (hρ1 : ρ ≤ 1)
+    (hs0 : 0 ≤ s) (hsπ : s ≤ π) : s / π ≤ ‖1 - ρ * Complex.exp (s * Complex.I)‖ := by
+  have hj := AnalysisToolkit.two_div_pi_mul_abs_le_norm_circleExp_sub_one (t := s)
+    (by rwa [abs_of_nonneg hs0])
+  rw [Circle.coe_exp, abs_of_nonneg hs0] at hj
+  have ht := norm_sub_le_norm_sub_add_norm_sub (Complex.exp (s * Complex.I))
+    (ρ * Complex.exp (s * Complex.I)) 1
+  have e1 : ‖Complex.exp (s * Complex.I) - ρ * Complex.exp (s * Complex.I)‖ = 1 - ρ := by
+    rw [← one_sub_mul, norm_mul, Complex.norm_exp_ofReal_mul_I, mul_one, ← Complex.ofReal_one,
+      ← Complex.ofReal_sub, Complex.norm_real, Real.norm_of_nonneg (by linarith)]
+  rw [e1, norm_sub_rev (_ * _) (1 : ℂ)] at ht
+  have := one_sub_le_norm_one_sub_mul_exp hρ0 s
+  have e2 : 2 / π * s = 2 * (s / π) := by ring
+  linarith
+
+/-- The integral of the kernel over the whole circle, for the point `ρ'` with `0 ≤ ρ' ≤ ρ < 1`. -/
+private lemma intervalIntegral_kernel_le (hp : 1 < p) {ρ ρ' : ℝ} (hρ'0 : 0 ≤ ρ')
+    (hρ'ρ : ρ' ≤ ρ) (hρ1 : ρ < 1) :
+    ∫ s in (-π)..π, 1 / ‖1 - ρ' * Complex.exp (s * Complex.I)‖ ^ p ≤
+      2 * π * (p / (p - 1)) * (1 - ρ) ^ (1 - p) := by
+  set G : ℝ → ℝ := fun s ↦ 1 / ‖1 - ρ' * Complex.exp (s * Complex.I)‖ ^ p with hG
+  have hδ : 0 < 1 - ρ := by linarith
+  have hlow : ∀ s : ℝ, 1 - ρ ≤ ‖1 - ρ' * Complex.exp (s * Complex.I)‖ := fun s ↦
+    le_trans (by linarith) (one_sub_le_norm_one_sub_mul_exp hρ'0 s)
+  have hGc : Continuous G := by
+    refine continuous_const.div (Continuous.rpow_const (by fun_prop) fun _ ↦ Or.inr
+      (by linarith)) fun s ↦ ?_
+    exact (Real.rpow_pos_of_pos (hδ.trans_le (hlow s)) _).ne'
+  have hGeven : ∀ s, G (-s) = G s := by
+    intro s
+    have : (1 : ℂ) - ρ' * Complex.exp ((-s : ℝ) * Complex.I)
+        = conj (1 - ρ' * Complex.exp (s * Complex.I)) := by
+      rw [map_sub, map_one, map_mul, Complex.conj_ofReal, ← Complex.exp_conj, map_mul,
+        Complex.conj_ofReal, Complex.conj_I, Complex.ofReal_neg, neg_mul, mul_neg]
+    simp only [hG]
+    rw [this, Complex.norm_conj]
+  have hhalf : ∫ s in (-π)..π, G s = 2 * ∫ s in (0 : ℝ)..π, G s := by
+    rw [← intervalIntegral.integral_add_adjacent_intervals (b := 0)
+      (hGc.intervalIntegrable _ _) (hGc.intervalIntegrable _ _), two_mul]
+    congr 1
+    have h := intervalIntegral.integral_comp_neg (a := 0) (b := π) G
+    simp only [hGeven, neg_zero] at h
+    exact h.symm
+  set c := π * (1 - ρ) with hc
+  have hc0 : 0 < c := by positivity
+  have hcπ : c ≤ π := mul_le_of_le_one_right Real.pi_pos.le (by linarith)
+  have h1 : ∫ s in (0 : ℝ)..c, G s ≤ π * (1 - ρ) ^ (1 - p) := by
+    have h := intervalIntegral.integral_mono_on (μ := volume) hc0.le
+      (hGc.intervalIntegrable 0 c)
+      (intervalIntegrable_const (c := 1 / (1 - ρ) ^ p)) fun s _ ↦
+        one_div_le_one_div_of_le (Real.rpow_pos_of_pos hδ _)
+          (Real.rpow_le_rpow hδ.le (hlow s) (by linarith))
+    refine h.trans_eq ?_
+    rw [intervalIntegral.integral_const, smul_eq_mul, sub_zero, Real.rpow_sub hδ,
+      Real.rpow_one, hc]
+    ring
+  have h2 : ∫ s in c..π, G s ≤ π * (1 - ρ) ^ (1 - p) / (p - 1) := by
+    have h0 : (0 : ℝ) ∉ uIcc c π := by
+      rw [uIcc_of_le hcπ]; exact fun h ↦ absurd h.1 (not_le.2 hc0)
+    have hbound : ∀ s ∈ Icc c π, G s ≤ π ^ p * s ^ (-p) := by
+      intro s hs
+      have hs0 : 0 < s := hc0.trans_le hs.1
+      have h := one_div_le_one_div_of_le (Real.rpow_pos_of_pos (div_pos hs0 Real.pi_pos) p)
+        (Real.rpow_le_rpow (div_pos hs0 Real.pi_pos).le
+          (div_pi_le_norm_one_sub_mul_exp hρ'0 (by linarith) hs0.le hs.2)
+          (by linarith : 0 ≤ p))
+      refine h.trans_eq ?_
+      rw [Real.div_rpow hs0.le Real.pi_pos.le, one_div_div, Real.rpow_neg hs0.le,
+        div_eq_mul_inv]
+    have h := intervalIntegral.integral_mono_on (μ := volume) hcπ (hGc.intervalIntegrable c π)
+      ((intervalIntegral.intervalIntegrable_rpow (Or.inr h0)).const_mul (π ^ p)) hbound
+    refine h.trans ?_
+    rw [intervalIntegral.integral_const_mul, integral_rpow (Or.inr ⟨by linarith, h0⟩)]
+    have e : π ^ p * c ^ (-p + 1) = π * (1 - ρ) ^ (1 - p) := by
+      rw [hc, neg_add_eq_sub, Real.mul_rpow Real.pi_pos.le hδ.le, ← mul_assoc,
+        ← Real.rpow_add Real.pi_pos, add_sub_cancel, Real.rpow_one]
+    have : 0 < p - 1 := by linarith
+    rw [← e, show -p + 1 = -(p - 1) by ring, div_neg, ← neg_div, neg_sub, mul_div_assoc']
+    gcongr
+    exact sub_le_self _ (by positivity)
+  rw [hhalf, ← intervalIntegral.integral_add_adjacent_intervals (b := c)
+    (hGc.intervalIntegrable _ _) (hGc.intervalIntegrable _ _)]
+  have hp1 : p - 1 ≠ 0 := by linarith
+  have e : 2 * π * (p / (p - 1)) * (1 - ρ) ^ (1 - p)
+      = 2 * (π * (1 - ρ) ^ (1 - p) + π * (1 - ρ) ^ (1 - p) / (p - 1)) := by
+    field_simp
+    ring
+  rw [e]
+  linarith
 
 /-- The basic estimate for the integral of the kernel on an arc, for `|z| ≤ 1` and a point of
 modulus `ρ < 1`. -/
@@ -136,99 +255,18 @@ theorem lintegral_kernel_le (hp : 1 < p) {ρ : ℝ} (hρ : ρ ∈ Ico (0 : ℝ) 
         sub_eq_add_neg (_ * Complex.I), Complex.exp_add, Complex.ofReal_mul, mul_neg]
       ring
     rw [this]
-  have hδ : 0 < 1 - ρ := by linarith
-  have hlow' : ∀ s : ℝ, 1 - ρ' ≤ ‖1 - ρ' * Complex.exp (s * Complex.I)‖ := by
-    intro s
-    have h := norm_sub_norm_le (1 : ℂ) (ρ' * Complex.exp (s * Complex.I))
-    rw [norm_one, norm_mul, Complex.norm_exp_ofReal_mul_I, Complex.norm_real, mul_one,
-      Real.norm_of_nonneg hρ'0] at h
-    exact h
-  have hlow : ∀ s : ℝ, 1 - ρ ≤ ‖1 - ρ' * Complex.exp (s * Complex.I)‖ := fun s ↦
-    le_trans (by linarith) (hlow' s)
   have hGc : Continuous G := by
     refine continuous_const.div (Continuous.rpow_const (by fun_prop) fun _ ↦ Or.inr
       (by linarith)) fun s ↦ ?_
-    exact (Real.rpow_pos_of_pos (hδ.trans_le (hlow s)) _).ne'
+    have : 0 < 1 - ρ' := by linarith
+    exact (Real.rpow_pos_of_pos (this.trans_le (one_sub_le_norm_one_sub_mul_exp hρ'0 s)) _).ne'
   have hG0 : ∀ s, 0 ≤ G s := fun s ↦ by positivity
   have hGper : Function.Periodic G (2 * π) := by
     intro s
     simp only [hG, Complex.ofReal_add, add_mul, Complex.ofReal_mul, Complex.ofReal_ofNat,
       Complex.exp_add, Complex.exp_two_pi_mul_I, mul_one]
-  have hGeven : ∀ s, G (-s) = G s := by
-    intro s
-    have : (1 : ℂ) - ρ' * Complex.exp ((-s : ℝ) * Complex.I)
-        = conj (1 - ρ' * Complex.exp (s * Complex.I)) := by
-      rw [map_sub, map_one, map_mul, Complex.conj_ofReal, ← Complex.exp_conj, map_mul,
-        Complex.conj_ofReal, Complex.conj_I, Complex.ofReal_neg, neg_mul, mul_neg]
-    simp only [hG]
-    rw [this, Complex.norm_conj]
-  have hmain : ∫ s in (-π)..π, G s ≤ 2 * π * (p / (p - 1)) * (1 - ρ) ^ (1 - p) := by
-    have hhalf : ∫ s in (-π)..π, G s = 2 * ∫ s in (0 : ℝ)..π, G s := by
-      rw [← intervalIntegral.integral_add_adjacent_intervals (b := 0)
-        (hGc.intervalIntegrable _ _) (hGc.intervalIntegrable _ _), two_mul]
-      congr 1
-      have h := intervalIntegral.integral_comp_neg (a := 0) (b := π) G
-      simp only [hGeven, neg_zero] at h
-      exact h.symm
-    set c := π * (1 - ρ) with hc
-    have hc0 : 0 < c := by positivity
-    have hcπ : c ≤ π := mul_le_of_le_one_right Real.pi_pos.le (by linarith)
-    have h1 : ∫ s in (0 : ℝ)..c, G s ≤ π * (1 - ρ) ^ (1 - p) := by
-      have h := intervalIntegral.integral_mono_on (μ := volume) hc0.le
-        (hGc.intervalIntegrable 0 c)
-        (intervalIntegrable_const (c := 1 / (1 - ρ) ^ p)) fun s _ ↦
-          one_div_le_one_div_of_le (Real.rpow_pos_of_pos hδ _)
-            (Real.rpow_le_rpow hδ.le (hlow s) (by linarith))
-      refine h.trans_eq ?_
-      rw [intervalIntegral.integral_const, smul_eq_mul, sub_zero, Real.rpow_sub hδ,
-        Real.rpow_one, hc]
-      ring
-    have h2 : ∫ s in c..π, G s ≤ π * (1 - ρ) ^ (1 - p) / (p - 1) := by
-      have h0 : (0 : ℝ) ∉ uIcc c π := by
-        rw [uIcc_of_le hcπ]; exact fun h ↦ absurd h.1 (not_le.2 hc0)
-      have hbound : ∀ s ∈ Icc c π, G s ≤ π ^ p * s ^ (-p) := by
-        intro s hs
-        have hs0 : 0 < s := hc0.trans_le hs.1
-        have hsπ : s / π ≤ ‖1 - ρ' * Complex.exp (s * Complex.I)‖ := by
-          have hj := AnalysisToolkit.two_div_pi_mul_abs_le_norm_circleExp_sub_one (t := s)
-            (by rw [abs_of_pos hs0]; exact hs.2)
-          rw [Circle.coe_exp, abs_of_pos hs0] at hj
-          have ht := norm_sub_le_norm_sub_add_norm_sub (Complex.exp (s * Complex.I))
-            (ρ' * Complex.exp (s * Complex.I)) 1
-          have e1 : ‖Complex.exp (s * Complex.I) - ρ' * Complex.exp (s * Complex.I)‖
-              = 1 - ρ' := by
-            rw [← one_sub_mul, norm_mul, Complex.norm_exp_ofReal_mul_I, mul_one,
-              ← Complex.ofReal_one, ← Complex.ofReal_sub, Complex.norm_real,
-              Real.norm_of_nonneg (by linarith)]
-          rw [e1, norm_sub_rev (_ * _) (1 : ℂ)] at ht
-          have := hlow' s
-          have e2 : 2 / π * s = 2 * (s / π) := by ring
-          linarith
-        have h := one_div_le_one_div_of_le (Real.rpow_pos_of_pos (by positivity) p)
-          (Real.rpow_le_rpow (by positivity) hsπ (by linarith : 0 ≤ p))
-        refine h.trans_eq ?_
-        rw [Real.div_rpow hs0.le Real.pi_pos.le, one_div_div, Real.rpow_neg hs0.le,
-          div_eq_mul_inv]
-      have h := intervalIntegral.integral_mono_on (μ := volume) hcπ (hGc.intervalIntegrable c π)
-        ((intervalIntegral.intervalIntegrable_rpow (Or.inr h0)).const_mul (π ^ p)) hbound
-      refine h.trans ?_
-      rw [intervalIntegral.integral_const_mul, integral_rpow (Or.inr ⟨by linarith, h0⟩)]
-      have e : π ^ p * c ^ (-p + 1) = π * (1 - ρ) ^ (1 - p) := by
-        rw [hc, neg_add_eq_sub, Real.mul_rpow Real.pi_pos.le hδ.le, ← mul_assoc,
-          ← Real.rpow_add Real.pi_pos, add_sub_cancel, Real.rpow_one]
-      have : 0 < p - 1 := by linarith
-      rw [← e, show -p + 1 = -(p - 1) by ring, div_neg, ← neg_div, neg_sub, mul_div_assoc']
-      gcongr
-      exact sub_le_self _ (by positivity)
-    rw [hhalf, ← intervalIntegral.integral_add_adjacent_intervals (b := c)
-      (hGc.intervalIntegrable _ _) (hGc.intervalIntegrable _ _)]
-    have hp1 : p - 1 ≠ 0 := by linarith
-    have e : 2 * π * (p / (p - 1)) * (1 - ρ) ^ (1 - p)
-        = 2 * (π * (1 - ρ) ^ (1 - p) + π * (1 - ρ) ^ (1 - p) / (p - 1)) := by
-      field_simp
-      ring
-    rw [e]
-    linarith
+  have hmain : ∫ s in (-π)..π, G s ≤ 2 * π * (p / (p - 1)) * (1 - ρ) ^ (1 - p) :=
+    intervalIntegral_kernel_le hp hρ'0 hρ'ρ hρ1
   have hGa : Continuous fun θ ↦ G (α - θ) := hGc.comp (by fun_prop)
   simp only [hGθ]
   calc ∫⁻ θ in Ioo a b, ENNReal.ofReal (G (α - θ))
@@ -271,14 +309,11 @@ theorem hardyNormPow_szegoKernel_le (hp : 1 < p) {w : ℂ} (hw : w ∈ ball (0 :
     rw [e, norm_inv, Real.inv_rpow (norm_nonneg _), one_div]
   simp only [hgθ] at h
   have hgc : Continuous g := by
-    have hne : ∀ θ, 1 - conj w * circleMap 0 r θ ≠ 0 := by
-      intro θ h0
-      have h1 := congrArg norm (sub_eq_zero.1 h0)
-      rw [norm_one, norm_mul, Complex.norm_conj, norm_circleMap_zero,
-        abs_of_nonneg hr.1] at h1
-      exact ((mul_le_of_le_one_right (norm_nonneg w) hr.2.le).trans_lt hρ).ne' h1
-    refine Continuous.rpow_const (Continuous.norm ?_) fun _ ↦ Or.inr (by linarith)
-    exact Continuous.inv₀ (by fun_prop) hne
+    have hmem : ∀ θ, circleMap 0 r θ ∈ closedBall (0 : ℂ) 1 := fun θ ↦ by
+      rw [mem_closedBall_zero_iff, norm_circleMap_zero, abs_of_nonneg hr.1]
+      exact hr.2.le
+    exact ((continuousOn_szegoKernel hρ).comp_continuous (continuous_circleMap 0 r)
+      hmem).norm.rpow_const fun _ ↦ Or.inr (by linarith)
   rw [← ofReal_integral_eq_lintegral_ofReal (hgc.integrableOn_Icc.mono_set Ioo_subset_Icc_self)
     (Eventually.of_forall fun θ ↦ by positivity), ← integral_Ioc_eq_integral_Ioo,
     ← intervalIntegral.integral_of_le (by positivity)] at h
@@ -292,18 +327,8 @@ theorem hardyNormPow_szegoKernel_le (hp : 1 < p) {w : ℂ} (hw : w ∈ ball (0 :
 theorem le_hardyNormPow_szegoKernel (hp : 1 < p) {w : ℂ} (hw : w ∈ ball (0 : ℂ) 1) :
     ENNReal.ofReal ((2 ^ p * π)⁻¹ * (1 - ‖w‖) ^ (1 - p)) ≤ hardyNormPow p (szegoKernel w) := by
   have hρ : ‖w‖ < 1 := mem_ball_zero_iff.1 hw
-  have hne : ∀ z ∈ closedBall (0 : ℂ) 1, 1 - conj w * z ≠ 0 := by
-    intro z hz h0
-    have h1 := congrArg norm (sub_eq_zero.1 h0)
-    rw [norm_one, norm_mul, Complex.norm_conj] at h1
-    exact ((mul_le_of_le_one_right (norm_nonneg w)
-      (mem_closedBall_zero_iff.1 hz)).trans_lt hρ).ne' h1
-  have hf : DifferentiableOn ℂ (szegoKernel w) (ball 0 1) := by
-    unfold szegoKernel
-    exact DifferentiableOn.inv (by fun_prop) fun z hz ↦ hne z (ball_subset_closedBall hz)
-  have hc : ContinuousOn (szegoKernel w) (closedBall 0 1) := by
-    unfold szegoKernel
-    exact ContinuousOn.inv₀ (by fun_prop) hne
+  have hf := differentiableOn_szegoKernel hρ
+  have hc := continuousOn_szegoKernel hρ
   have hp0 : 0 < p := by linarith
   rw [hardyNormPow_eq_circleAverage hp0 hf hc]
   refine ENNReal.ofReal_le_ofReal ?_
@@ -340,7 +365,9 @@ theorem le_hardyNormPow_szegoKernel (hp : 1 < p) {w : ℂ} (hw : w ∈ ball (0 :
       gcongr
       refine (mul_le_of_le_one_left (norm_nonneg _) hρ.le).trans ?_
       exact (Real.norm_exp_I_mul_ofReal_sub_one_le (x := s)).trans hsδ
-    have hpos : 0 < ‖1 - conj w * circleMap 0 1 θ‖ := norm_pos_iff.2 (hne _ (hmem θ))
+    have hpos : 0 < ‖1 - conj w * circleMap 0 1 θ‖ :=
+      norm_one_sub_conj_mul_pos_of_norm_le_one_of_norm_lt_one
+        (mem_closedBall_zero_iff.1 (hmem θ)) hρ
     simp only [hg, szegoKernel]
     rw [norm_inv, Real.inv_rpow (norm_nonneg _)]
     exact inv_anti₀ (Real.rpow_pos_of_pos hpos _)
@@ -388,24 +415,10 @@ theorem hardyNorm_szegoKernel (hp : 1 < p) :
 theorem norm_normalizedKernel_two_sq {w z : ℂ} (hw : w ∈ ball (0 : ℂ) 1) (hz : ‖z‖ = 1) :
     ‖normalizedKernel 2 w z‖ ^ 2 = poissonKernel 0 w z := by
   have hρ : ‖w‖ < 1 := mem_ball_zero_iff.1 hw
-  have hne : ∀ y ∈ closedBall (0 : ℂ) 1, 1 - conj w * y ≠ 0 := by
-    intro y hy h0
-    have h1 := congrArg norm (sub_eq_zero.1 h0)
-    rw [norm_one, norm_mul, Complex.norm_conj] at h1
-    exact ((mul_le_of_le_one_right (norm_nonneg w)
-      (mem_closedBall_zero_iff.1 hy)).trans_lt hρ).ne' h1
-  have hf : DifferentiableOn ℂ (szegoKernel w) (ball 0 1) := by
-    unfold szegoKernel
-    exact DifferentiableOn.inv (by fun_prop) fun y hy ↦ hne y (ball_subset_closedBall hy)
-  have hc : ContinuousOn (szegoKernel w) (closedBall 0 1) := by
-    unfold szegoKernel
-    exact ContinuousOn.inv₀ (by fun_prop) hne
-  have hdist : ∀ y : ℂ, ‖y‖ = 1 → ‖1 - conj w * y‖ = ‖y - w‖ := by
-    intro y hy
-    have h1 : y * conj y = 1 := by rw [Complex.mul_conj', hy]; simp
-    have e : 1 - conj w * y = y * conj (y - w) := by
-      rw [map_sub, mul_sub, h1, mul_comm y]
-    rw [e, norm_mul, hy, one_mul, Complex.norm_conj]
+  have hf := differentiableOn_szegoKernel hρ
+  have hc := continuousOn_szegoKernel hρ
+  have hdist : ∀ y : ℂ, ‖y‖ = 1 → ‖1 - conj w * y‖ = ‖y - w‖ := fun y hy ↦ by
+    rw [Complex.norm_one_sub_conj_mul_comm, Complex.norm_one_sub_conj_mul hy, norm_sub_rev]
   have h1w : 0 < 1 - ‖w‖ ^ 2 := by nlinarith [norm_nonneg w]
   have hN : hardyNormPow 2 (szegoKernel w) = ENNReal.ofReal (1 - ‖w‖ ^ 2)⁻¹ := by
     rw [hardyNormPow_eq_circleAverage two_pos hf hc]

@@ -33,47 +33,13 @@ public noncomputable section
 
 namespace ReverseCarleson
 
-variable {p : ℝ} {μ : Measure ℂ} [IsFiniteMeasure μ]
+variable {p : ℝ} {μ : Measure ℂ}
 
 /-! ### Polar coordinates on the windows -/
-
-private lemma norm_circlePoint (θ : ℝ) : ‖circlePoint θ‖ = 1 :=
-  Complex.norm_exp_ofReal_mul_I θ
-
-private lemma continuous_circlePoint : Continuous circlePoint := by
-  unfold circlePoint
-  fun_prop
 
 private lemma norm_ofReal_mul_circlePoint {r : ℝ} (hr : 0 ≤ r) (θ : ℝ) :
     ‖(r : ℂ) * circlePoint θ‖ = r := by
   rw [norm_mul, norm_circlePoint, mul_one, Complex.norm_of_nonneg hr]
-
-/-- An arc is a Borel set. -/
-private lemma measurableSet_of_arc {I : Set ℂ} {a b : ℝ}
-    (h₁ : circlePoint '' Ioo a b ⊆ I) (h₂ : I ⊆ circlePoint '' Icc a b) : MeasurableSet I := by
-  set F : Set ℂ := {circlePoint a, circlePoint b} with hF
-  set K := circlePoint '' Icc a b with hK
-  have hI : I = K \ F ∪ I ∩ F := by
-    refine Subset.antisymm (fun z hz ↦ ?_) (union_subset ?_ inter_subset_left)
-    · by_cases hzF : z ∈ F
-      · exact Or.inr ⟨hz, hzF⟩
-      · exact Or.inl ⟨h₂ hz, hzF⟩
-    · rintro z ⟨⟨θ, hθ, rfl⟩, hzF⟩
-      refine h₁ ⟨θ, ⟨hθ.1.lt_of_ne ?_, hθ.2.lt_of_ne ?_⟩, rfl⟩
-      · rintro rfl
-        exact hzF (Or.inl rfl)
-      · rintro rfl
-        exact hzF (Or.inr rfl)
-  rw [hI]
-  have hKm : MeasurableSet K := (isCompact_Icc.image continuous_circlePoint).measurableSet
-  have hFf : F.Finite := by simp [hF]
-  exact (hKm.diff hFf.measurableSet).union (hFf.subset inter_subset_right).measurableSet
-
-private lemma measurableSet_window {I : Set ℂ} (hI : MeasurableSet I) (h : ℝ) :
-    MeasurableSet (window I h) := by
-  have hm : Measurable fun z : ℂ ↦ z / (‖z‖ : ℂ) := by fun_prop
-  exact (measurableSet_le measurable_const measurable_norm).inter
-    ((measurableSet_le measurable_norm measurable_const).inter (hm hI))
 
 /-- The angular integral of a `2π`-periodic function restricted to an arc. -/
 private lemma setLIntegral_circle_arc {I : Set ℂ} {a b : ℝ} (hb : b ≤ a + 2 * π)
@@ -81,19 +47,8 @@ private lemma setLIntegral_circle_arc {I : Set ℂ} {a b : ℝ} (hb : b ≤ a + 
     (g : ℂ → ℝ≥0∞) :
     ∫⁻ θ in Ioc 0 (2 * π), I.indicator g (circlePoint θ) =
       ∫⁻ θ in Ioo a b, g (circlePoint θ) := by
-  have hper : Function.Periodic (fun θ ↦ I.indicator g (circlePoint θ)) (2 * π) := by
-    intro θ
-    have : circlePoint (θ + 2 * π) = circlePoint θ := by
-      unfold circlePoint
-      push_cast
-      rw [add_mul]
-      exact Complex.exp_periodic _
-    simp only [this]
-  have key := (isAddFundamentalDomain_Ioc Real.two_pi_pos 0).setLIntegral_eq
-    (isAddFundamentalDomain_Ioc Real.two_pi_pos a)
-    (fun θ ↦ I.indicator g (circlePoint θ)) hper.map_vadd_zmultiples
-  rw [zero_add] at key
-  rw [key, ← lintegral_indicator measurableSet_Ioc, ← lintegral_indicator measurableSet_Ioo]
+  rw [setLIntegral_circlePoint (I.indicator g) a, ← lintegral_indicator measurableSet_Ioc,
+    ← lintegral_indicator measurableSet_Ioo]
   refine lintegral_congr_ae ?_
   have hne : ∀ᵐ θ : ℝ, θ ≠ b ∧ θ ≠ a + 2 * π := by
     filter_upwards [Measure.ae_ne volume b, Measure.ae_ne volume (a + 2 * π)] with θ h h'
@@ -240,8 +195,7 @@ private lemma enorm_normalizedKernel_rpow_le (hp : 1 < p) {w : ℂ} (hw : w ∈ 
     have h1 : hardyNormPow p (szegoKernel w) ≠ ∞ :=
       ((hardyNormPow_szegoKernel_le hp hw).trans_lt ENNReal.ofReal_lt_top).ne
     have : N ^ p = (hardyNormPow p (szegoKernel w)).toReal := by
-      rw [hN, hardyNorm, ← ENNReal.toReal_rpow, ← Real.rpow_mul ENNReal.toReal_nonneg,
-        one_div_mul_cancel hp0.ne', Real.rpow_one]
+      rw [hN, ENNReal.toReal_rpow, hardyNorm_rpow hp0]
     rw [this]
     exact (ENNReal.ofReal_le_iff_le_toReal h1).1 (le_hardyNormPow_szegoKernel hp hw)
   set X := ‖1 - conj w * z‖ with hX
@@ -344,33 +298,54 @@ theorem balayage_le (hp : 1 < p) :
   rw [← mul_assoc, ENNReal.inv_mul_cancel (ENNReal.ofReal_pos.2 hh.1).ne' ENNReal.ofReal_ne_top,
     one_mul]
 
+/-- A point of the closed disc outside the closure of a set `I` of the circle stays away from the
+singularities of the kernels of the points of the thin windows of `I`. -/
+private lemma exists_le_norm_one_sub_conj_mul {I : Set ℂ} (hI : I ⊆ sphere (0 : ℂ) 1) {z : ℂ}
+    (hz : ‖z‖ ≤ 1) (hzI : z ∉ closure I) :
+    ∃ δ : ℝ, 0 < δ ∧ δ < 1 ∧ ∀ h ≤ δ, ∀ w ∈ window I h, δ ≤ ‖1 - conj w * z‖ := by
+  have hsub : closure I ⊆ sphere (0 : ℂ) 1 := closure_minimal hI isClosed_sphere
+  have hK : IsCompact (closure I) := (isCompact_sphere 0 1).of_isClosed_subset isClosed_closure hsub
+  have hcont : Continuous fun ζ : ℂ ↦ ‖1 - conj ζ * z‖ := by fun_prop
+  obtain ⟨ε, hε, hmin⟩ := hK.exists_forall_le' (a := 0) hcont.continuousOn fun ζ hζ ↦ by
+    rw [Complex.norm_one_sub_conj_mul (mem_sphere_zero_iff_norm.1 (hsub hζ))]
+    exact norm_pos_iff.2 (sub_ne_zero.2 fun h ↦ hzI (h ▸ hζ))
+  have h2 : min (ε / 2) (1 / 2) ≤ 1 / 2 := min_le_right _ _
+  refine ⟨min (ε / 2) (1 / 2), lt_min (half_pos hε) one_half_pos, by linarith,
+    fun h hh w ⟨hw1, hw2, hwI⟩ ↦ ?_⟩
+  have hw0 : 0 < ‖w‖ := by linarith
+  set ζ := w / (‖w‖ : ℂ) with hζ
+  have hwζ : w = (‖w‖ : ℂ) * ζ := by
+    rw [hζ, mul_div_cancel₀ _ (Complex.ofReal_ne_zero.2 hw0.ne')]
+  have hζn : ‖ζ‖ = 1 := by
+    rw [hζ, norm_div, Complex.norm_of_nonneg hw0.le, div_self hw0.ne']
+  have hdist : ‖ζ - w‖ ≤ h := by
+    have : ζ - w = ((1 - ‖w‖ : ℝ) : ℂ) * ζ := by
+      conv_lhs => arg 2; rw [hwζ]
+      push_cast
+      ring
+    rw [this, norm_mul, hζn, mul_one, Complex.norm_of_nonneg (by linarith)]
+    linarith
+  have hεζ : ε ≤ ‖1 - conj ζ * z‖ := hmin ζ (subset_closure hwI)
+  have htri := norm_sub_norm_le (1 - conj ζ * z) (1 - conj w * z)
+  have he : (1 - conj ζ * z) - (1 - conj w * z) = -(conj (ζ - w) * z) := by
+    rw [map_sub]
+    ring
+  rw [he, norm_neg, norm_mul, Complex.norm_conj] at htri
+  have : ‖ζ - w‖ * ‖z‖ ≤ h := (mul_le_of_le_one_right (norm_nonneg _) hz).trans hdist
+  linarith [min_le_left (ε / 2) (1 / 2)]
+
 /-- The functions `φ_h` tend to zero at the points of the closed disc outside the closed arc. -/
 theorem tendsto_balayage_zero (hp : 1 < p) {I : Set ℂ} {ℓ : ℝ} (hI : IsArc I ℓ) {z : ℂ}
     (hz : z ∈ closedBall (0 : ℂ) 1) (hzI : z ∉ closure I) :
     Tendsto (fun h ↦ balayage p I h z) (𝓝[>] 0) (𝓝 0) := by
-  obtain ⟨a, b, hab, hb, -, h₁, h₂⟩ := hI
+  obtain ⟨a, b, -, hb, -, h₁, h₂⟩ := hI
   rw [mem_closedBall_zero_iff] at hz
   have hp1 : 0 < p - 1 := by linarith
-  have hsub : closure I ⊆ circlePoint '' Icc a b :=
-    closure_minimal h₂ (isCompact_Icc.image continuous_circlePoint).isClosed
-  have hK : IsCompact (closure I) :=
-    (isCompact_Icc.image continuous_circlePoint).of_isClosed_subset isClosed_closure hsub
-  have hne : (closure I).Nonempty :=
-    (((nonempty_Ioo.2 hab).image circlePoint).mono h₁).closure
-  have hcont : Continuous fun ζ : ℂ ↦ ‖1 - conj ζ * z‖ := by fun_prop
-  obtain ⟨ζ₀, hζ₀, hmin⟩ := hK.exists_isMinOn hne hcont.continuousOn
-  have hpos : 0 < ‖1 - conj ζ₀ * z‖ := by
-    refine norm_pos_iff.2 fun h0 ↦ hzI ?_
-    obtain ⟨θ, -, hθ⟩ := hsub hζ₀
-    have hn : ‖ζ₀‖ = 1 := by rw [← hθ, norm_circlePoint]
-    have hmul : ζ₀ * conj ζ₀ = 1 := by
-      rw [Complex.mul_conj, Complex.normSq_eq_norm_sq, hn]
-      simp
-    have hz' : z = ζ₀ := by
-      linear_combination (-ζ₀) * h0 - z * hmul
-    exact hz' ▸ hζ₀
-  set δ := ‖1 - conj ζ₀ * z‖ / 2 with hδ
-  have hδ0 : 0 < δ := by positivity
+  have hIs : I ⊆ sphere (0 : ℂ) 1 := by
+    refine h₂.trans ?_
+    rintro _ ⟨θ, -, rfl⟩
+    exact mem_sphere_zero_iff_norm.2 (norm_circlePoint θ)
+  obtain ⟨δ, hδ0, hδ1, hδ⟩ := exists_le_norm_one_sub_conj_mul hIs hz hzI
   set g : ℝ → ℝ≥0∞ := fun h ↦ ENNReal.ofReal ((2 * h) ^ (p - 1) / δ ^ p * (b - a)) with hg
   have hg0 : Tendsto g (𝓝[>] 0) (𝓝 0) := by
     have hc : Continuous fun h : ℝ ↦ (2 * h) ^ (p - 1) / δ ^ p * (b - a) :=
@@ -381,40 +356,17 @@ theorem tendsto_balayage_zero (hp : 1 < p) {I : Set ℂ} {ℓ : ℝ} (hI : IsArc
     simpa [Real.zero_rpow hp1.ne'] using this
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hg0
     (Eventually.of_forall fun _ ↦ zero_le) ?_
-  filter_upwards [Ioo_mem_nhdsGT (lt_min hδ0 one_pos)] with h hh
+  filter_upwards [Ioo_mem_nhdsGT hδ0] with h hh
   have h0 : 0 < h := hh.1
-  have hhδ : h < δ := hh.2.trans_le (min_le_left _ _)
-  have hh1 : h < 1 := hh.2.trans_le (min_le_right _ _)
+  have hh1 : h < 1 := hh.2.trans hδ1
   have hpt : ∀ w ∈ window I h,
       ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (p - 1) / ‖1 - conj w * z‖ ^ p) ≤
         ENNReal.ofReal ((2 * h) ^ (p - 1) / δ ^ p) := by
-    rintro w ⟨hw1, hw2, hwI⟩
-    have hw0 : 0 < ‖w‖ := by linarith
-    set ζ := w / (‖w‖ : ℂ) with hζ
-    have hwζ : w = (‖w‖ : ℂ) * ζ := by
-      rw [hζ, mul_div_cancel₀ _ (Complex.ofReal_ne_zero.2 hw0.ne')]
-    have hζn : ‖ζ‖ = 1 := by
-      rw [hζ, norm_div, Complex.norm_of_nonneg hw0.le, div_self hw0.ne']
-    have hdist : ‖ζ - w‖ ≤ h := by
-      have : ζ - w = ((1 - ‖w‖ : ℝ) : ℂ) * ζ := by
-        conv_lhs => arg 2; rw [hwζ]
-        push_cast
-        ring
-      rw [this, norm_mul, hζn, mul_one, Complex.norm_of_nonneg (by linarith)]
-      linarith
-    have h2δ : 2 * δ ≤ ‖1 - conj ζ * z‖ := by
-      have : ‖1 - conj ζ₀ * z‖ ≤ ‖1 - conj ζ * z‖ := hmin (subset_closure hwI)
-      linarith
-    have hlow : δ ≤ ‖1 - conj w * z‖ := by
-      have htri := norm_sub_norm_le (1 - conj ζ * z) (1 - conj w * z)
-      have he : (1 - conj ζ * z) - (1 - conj w * z) = -(conj (ζ - w) * z) := by
-        rw [map_sub]
-        ring
-      rw [he, norm_neg, norm_mul, Complex.norm_conj] at htri
-      have : ‖ζ - w‖ * ‖z‖ ≤ h := (mul_le_of_le_one_right (norm_nonneg _) hz).trans hdist
-      linarith
+    intro w hw
+    have hlow := hδ h hh.2.le w hw
+    obtain ⟨hw1, hw2, -⟩ := hw
     refine ENNReal.ofReal_le_ofReal ?_
-    have hsq : 0 ≤ 1 - ‖w‖ ^ 2 := by nlinarith
+    have hsq : 0 ≤ 1 - ‖w‖ ^ 2 := by nlinarith [norm_nonneg w]
     refine div_le_div₀ (Real.rpow_nonneg (by linarith) _) ?_ (Real.rpow_pos_of_pos hδ0 _)
       (Real.rpow_le_rpow hδ0.le hlow (by linarith))
     exact Real.rpow_le_rpow hsq (by nlinarith) hp1.le
@@ -436,16 +388,91 @@ theorem tendsto_balayage_zero (hp : 1 < p) {I : Set ℂ} {ℓ : ℝ} (hI : IsArc
         (ENNReal.ofReal ((2 * h) ^ (p - 1) / δ ^ p) * ENNReal.ofReal (b - a)) := by ring
     _ = _ := by rw [hcancel, one_mul]
 
+/-- The kernel of the point `r e^{iθ}` at `e^{iθ₀}` is at least `2 ^ (-p) / (1 - r)` if the angles
+differ by at most `1 - r`. -/
+private lemma div_le_kernel (hp : 1 < p) {r θ θ₀ : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1)
+    (hθ : |θ₀ - θ| ≤ 1 - r) :
+    (2 ^ p)⁻¹ / (1 - r) ≤ (1 - ‖(r : ℂ) * circlePoint θ‖ ^ 2) ^ (p - 1) /
+      ‖1 - conj ((r : ℂ) * circlePoint θ) * circlePoint θ₀‖ ^ p := by
+  have hp1 : 0 < p - 1 := by linarith
+  have hp0 : 0 < p := by linarith
+  set t := 1 - r with ht
+  have ht0 : 0 < t := by linarith
+  have hprod : conj ((r : ℂ) * circlePoint θ) * circlePoint θ₀ = r * circlePoint (θ₀ - θ) := by
+    rw [map_mul, Complex.conj_ofReal, mul_assoc]
+    congr 1
+    simp only [circlePoint, ← Complex.exp_conj, ← Complex.exp_add, map_mul,
+      Complex.conj_ofReal, Complex.conj_I]
+    congr 1
+    push_cast
+    ring
+  have hup : ‖1 - conj ((r : ℂ) * circlePoint θ) * circlePoint θ₀‖ ≤ 2 * t := by
+    have he : 1 - (r : ℂ) * circlePoint (θ₀ - θ) =
+        -(circlePoint (θ₀ - θ) - 1) + (t : ℂ) * circlePoint (θ₀ - θ) := by
+      rw [ht]
+      push_cast
+      ring
+    rw [hprod, he]
+    refine (norm_add_le _ _).trans ?_
+    rw [norm_neg, norm_ofReal_mul_circlePoint ht0.le, two_mul]
+    refine add_le_add ?_ le_rfl
+    have := Real.norm_exp_I_mul_ofReal_sub_one_le (x := θ₀ - θ)
+    rw [mul_comm, Real.norm_eq_abs] at this
+    exact this.trans hθ
+  have hlow : 0 < ‖1 - conj ((r : ℂ) * circlePoint θ) * circlePoint θ₀‖ := by
+    refine norm_pos_iff.2 fun h' ↦ ?_
+    rw [hprod, sub_eq_zero] at h'
+    have := congrArg norm h'
+    rw [norm_one, norm_ofReal_mul_circlePoint hr0] at this
+    linarith
+  rw [norm_ofReal_mul_circlePoint hr0]
+  have hsq : t ≤ 1 - r ^ 2 := by nlinarith
+  have heq : (2 ^ p)⁻¹ / t = t ^ (p - 1) / (2 * t) ^ p := by
+    rw [Real.mul_rpow zero_le_two ht0.le, Real.rpow_sub_one ht0.ne']
+    have := (Real.rpow_pos_of_pos ht0 p).ne'
+    field_simp
+  rw [heq]
+  exact div_le_div₀ (Real.rpow_nonneg (ht0.le.trans hsq) _)
+    (Real.rpow_le_rpow ht0.le hsq hp1.le) (Real.rpow_pos_of_pos hlow _)
+    (Real.rpow_le_rpow hlow.le hup hp0.le)
+
+/-- The integral over the arc of the kernel of the points of modulus `r`, at a point of the closed
+arc, is at least `2 ^ (-p)`, if `1 - r` is at most the length of the arc. -/
+private lemma le_lintegral_arc_kernel (hp : 1 < p) {a b r θ₀ : ℝ} (hθ₀ : θ₀ ∈ Icc a b)
+    (hr0 : 0 ≤ r) (hr1 : r < 1) (htℓ : 1 - r ≤ b - a) :
+    ENNReal.ofReal ((2 ^ p)⁻¹) ≤ ∫⁻ θ in Ioo a b,
+      ENNReal.ofReal ((1 - ‖(r : ℂ) * circlePoint θ‖ ^ 2) ^ (p - 1) /
+        ‖1 - conj ((r : ℂ) * circlePoint θ) * circlePoint θ₀‖ ^ p) := by
+  set t := 1 - r
+  have ht0 : 0 < t := by linarith
+  set J := Ioo (max a (θ₀ - t)) (min b (θ₀ + t)) with hJ
+  have hJsub : J ⊆ Ioo a b := Ioo_subset_Ioo (le_max_left _ _) (min_le_left _ _)
+  have hlen : t ≤ min b (θ₀ + t) - max a (θ₀ - t) := by
+    rw [le_sub_iff_add_le, ← le_sub_iff_add_le']
+    refine max_le (le_sub_iff_add_le.2 (le_min ?_ ?_)) (le_sub_iff_add_le.2 (le_min ?_ ?_))
+    all_goals linarith [hθ₀.1, hθ₀.2]
+  calc ENNReal.ofReal ((2 ^ p)⁻¹)
+      = ENNReal.ofReal ((2 ^ p)⁻¹ / t) * ENNReal.ofReal t := by
+        rw [← ENNReal.ofReal_mul (by positivity), div_mul_cancel₀ _ ht0.ne']
+    _ ≤ ENNReal.ofReal ((2 ^ p)⁻¹ / t) * volume J := by
+        rw [hJ, Real.volume_Ioo]
+        exact mul_le_mul' le_rfl (ENNReal.ofReal_le_ofReal hlen)
+    _ = ∫⁻ _ in J, ENNReal.ofReal ((2 ^ p)⁻¹ / t) := (setLIntegral_const _ _).symm
+    _ ≤ _ := setLIntegral_mono' measurableSet_Ioo fun θ hθ ↦
+        ENNReal.ofReal_le_ofReal (div_le_kernel hp hr0 hr1 (by
+          rw [abs_le]
+          exact ⟨by linarith [hθ.2.trans_le (min_le_right _ _)],
+            by linarith [(le_max_right _ _).trans_lt hθ.1]⟩))
+    _ ≤ _ := lintegral_mono_set hJsub
+
 /-- The functions `φ_h` are bounded below on the closed arc. -/
 theorem le_balayage (hp : 1 < p) :
     ∃ c : ℝ, 0 < c ∧ ∀ I ℓ, IsArc I ℓ → ∀ h, 0 < h → h ≤ ℓ → h ≤ 1 → ∀ z ∈ closure I,
       ENNReal.ofReal c ≤ balayage p I h z := by
   refine ⟨(2 ^ (p + 1))⁻¹, by positivity, fun I ℓ hI h h0 hℓ h1 z hz ↦ ?_⟩
   obtain ⟨a, b, -, hb, hba, h₁, h₂⟩ := hI
-  have hp1 : 0 < p - 1 := by linarith
-  have hp0 : 0 < p := by linarith
   obtain ⟨θ₀, hθ₀, rfl⟩ :=
-    closure_minimal h₂ (isCompact_Icc.image continuous_circlePoint).isClosed hz
+    closure_minimal h₂ (isCompact_image_circlePoint_Icc _ _).isClosed hz
   have hm := measurable_balayage_integrand_left p (circlePoint θ₀)
   have key : ENNReal.ofReal (h / 2) * ENNReal.ofReal ((2 ^ p)⁻¹) ≤ ∫⁻ w in window I h,
       ENNReal.ofReal ((1 - ‖w‖ ^ 2) ^ (p - 1) / ‖1 - conj w * circlePoint θ₀‖ ^ p) := by
@@ -455,73 +482,7 @@ theorem le_balayage (hp : 1 < p) :
     refine lintegral_mono_ae ?_
     filter_upwards [ae_restrict_mem measurableSet_Ioo] with r hr
     refine mul_le_mul' le_rfl ?_
-    have hr0 : 0 ≤ r := by linarith [hr.1]
-    set t := 1 - r with ht
-    have ht0 : 0 < t := by linarith [hr.2]
-    have htℓ : t ≤ b - a := by linarith [hr.1]
-    set J := Ioo (max a (θ₀ - t)) (min b (θ₀ + t)) with hJ
-    have hJsub : J ⊆ Ioo a b := Ioo_subset_Ioo (le_max_left _ _) (min_le_left _ _)
-    have hlen : t ≤ min b (θ₀ + t) - max a (θ₀ - t) := by
-      rw [le_sub_iff_add_le, ← le_sub_iff_add_le']
-      refine max_le (le_sub_iff_add_le.2 (le_min ?_ ?_)) (le_sub_iff_add_le.2 (le_min ?_ ?_))
-      all_goals linarith [hθ₀.1, hθ₀.2]
-    have hpt : ∀ θ ∈ J, ENNReal.ofReal ((2 ^ p)⁻¹ / t) ≤
-        ENNReal.ofReal ((1 - ‖(r : ℂ) * circlePoint θ‖ ^ 2) ^ (p - 1) /
-          ‖1 - conj ((r : ℂ) * circlePoint θ) * circlePoint θ₀‖ ^ p) := by
-      intro θ hθ
-      have hθθ : |θ₀ - θ| ≤ t := by
-        rw [abs_le]
-        constructor
-        · linarith [hθ.2.trans_le (min_le_right _ _)]
-        · linarith [(le_max_right _ _).trans_lt hθ.1]
-      have hprod : conj ((r : ℂ) * circlePoint θ) * circlePoint θ₀ =
-          r * circlePoint (θ₀ - θ) := by
-        rw [map_mul, Complex.conj_ofReal, mul_assoc]
-        congr 1
-        simp only [circlePoint, ← Complex.exp_conj, ← Complex.exp_add, map_mul,
-          Complex.conj_ofReal, Complex.conj_I]
-        congr 1
-        push_cast
-        ring
-      have hup : ‖1 - conj ((r : ℂ) * circlePoint θ) * circlePoint θ₀‖ ≤ 2 * t := by
-        have he : 1 - (r : ℂ) * circlePoint (θ₀ - θ) =
-            -(circlePoint (θ₀ - θ) - 1) + (t : ℂ) * circlePoint (θ₀ - θ) := by
-          rw [ht]
-          push_cast
-          ring
-        rw [hprod, he]
-        refine (norm_add_le _ _).trans ?_
-        rw [norm_neg, norm_ofReal_mul_circlePoint ht0.le, two_mul]
-        refine add_le_add ?_ le_rfl
-        have := Real.norm_exp_I_mul_ofReal_sub_one_le (x := θ₀ - θ)
-        rw [mul_comm, Real.norm_eq_abs] at this
-        exact this.trans hθθ
-      have hlow : 0 < ‖1 - conj ((r : ℂ) * circlePoint θ) * circlePoint θ₀‖ := by
-        refine norm_pos_iff.2 fun h' ↦ ?_
-        rw [hprod, sub_eq_zero] at h'
-        have := congrArg norm h'
-        rw [norm_one, norm_ofReal_mul_circlePoint hr0] at this
-        linarith [hr.2]
-      rw [norm_ofReal_mul_circlePoint hr0]
-      refine ENNReal.ofReal_le_ofReal ?_
-      have hsq : t ≤ 1 - r ^ 2 := by nlinarith [hr.2]
-      have heq : (2 ^ p)⁻¹ / t = t ^ (p - 1) / (2 * t) ^ p := by
-        rw [Real.mul_rpow zero_le_two ht0.le, Real.rpow_sub_one ht0.ne']
-        have := (Real.rpow_pos_of_pos ht0 p).ne'
-        field_simp
-      rw [heq]
-      exact div_le_div₀ (Real.rpow_nonneg (ht0.le.trans hsq) _)
-        (Real.rpow_le_rpow ht0.le hsq hp1.le) (Real.rpow_pos_of_pos hlow _)
-        (Real.rpow_le_rpow hlow.le hup hp0.le)
-    calc ENNReal.ofReal ((2 ^ p)⁻¹)
-        = ENNReal.ofReal ((2 ^ p)⁻¹ / t) * ENNReal.ofReal t := by
-          rw [← ENNReal.ofReal_mul (by positivity), div_mul_cancel₀ _ ht0.ne']
-      _ ≤ ENNReal.ofReal ((2 ^ p)⁻¹ / t) * volume J := by
-          rw [hJ, Real.volume_Ioo]
-          exact mul_le_mul' le_rfl (ENNReal.ofReal_le_ofReal hlen)
-      _ = ∫⁻ _ in J, ENNReal.ofReal ((2 ^ p)⁻¹ / t) := (setLIntegral_const _ _).symm
-      _ ≤ _ := setLIntegral_mono' measurableSet_Ioo hpt
-      _ ≤ _ := lintegral_mono_set hJsub
+    exact le_lintegral_arc_kernel hp hθ₀ (by linarith [hr.1]) hr.2 (by linarith [hr.1])
   unfold balayage
   refine le_trans ?_ (mul_le_mul' le_rfl key)
   have hcancel : (ENNReal.ofReal h)⁻¹ * ENNReal.ofReal h = 1 :=
@@ -535,7 +496,7 @@ theorem le_balayage (hp : 1 < p) :
   rw [heq, ← mul_assoc, hcancel, one_mul]
 
 /-- **The inequality (2.1)**: the lower bound for the kernels, integrated over a window. -/
-theorem le_lintegral_balayage (hp : 1 < p) {C : ℝ} (hC : 0 < C)
+theorem le_lintegral_balayage [SFinite μ] (hp : 1 < p) {C : ℝ} (hC : 0 < C)
     (h : ∀ w ∈ ball (0 : ℂ) 1,
       ENNReal.ofReal C ≤ ∫⁻ z, ‖normalizedKernel p w z‖ₑ ^ p ∂μ) :
     ∃ c : ℝ, 0 < c ∧ ∀ I ℓ, IsArc I ℓ → ∀ h ∈ Ioo (0 : ℝ) 1,
@@ -588,7 +549,8 @@ theorem le_lintegral_balayage (hp : 1 < p) {C : ℝ} (hC : 0 < C)
     (ENNReal.mul_ne_top ENNReal.ofReal_ne_top ENNReal.ofReal_ne_top)).1 hfin
 
 /-- **Theorem 2.1, (2) ⟹ (3).** -/
-theorem exists_le_window (hp : 1 < p) (hμ : μ (closedBall 0 1)ᶜ = 0) {C : ℝ} (hC : 0 < C)
+theorem exists_le_window [IsFiniteMeasure μ] (hp : 1 < p) (hμ : μ (closedBall 0 1)ᶜ = 0)
+    {C : ℝ} (hC : 0 < C)
     (h : ∀ w ∈ ball (0 : ℂ) 1,
       ENNReal.ofReal C ≤ ∫⁻ z, ‖normalizedKernel p w z‖ₑ ^ p ∂μ) :
     ∃ c : ℝ, 0 < c ∧ ∀ I ℓ, IsArc I ℓ → ENNReal.ofReal (c * ℓ) ≤ μ (window I ℓ) := by
@@ -605,7 +567,7 @@ theorem exists_le_window (hp : 1 < p) (hμ : μ (closedBall 0 1)ᶜ = 0) {C : �
       image_mono Ioo_subset_Icc_self, Subset.rfl⟩
   have hJI : J ⊆ I :=
     (image_mono (Icc_subset_Ioo (by linarith) (by linarith))).trans h₁
-  have hJclosed : IsClosed J := (isCompact_Icc.image continuous_circlePoint).isClosed
+  have hJclosed : IsClosed J := (isCompact_image_circlePoint_Icc _ _).isClosed
   have hJwin : J ⊆ window I ℓ := by
     intro z hz
     have hzI := hJI hz

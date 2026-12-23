@@ -24,3 +24,9 @@ Integrate the hypothesis over `S_{I,h}` (points with `|w| = 1` are null): `C·A(
 **`theorem2_1`.** 1 ⟹ 2: `k_w` is in the disc algebra (the pole `1/conj w` is outside the closed disc), so `IsHardy`; apply (1) to `k_w` and divide by `‖k_w‖_p^p ∈ (0,∞)`. 2 ⟹ 3: `exists_le_window`. 3 ⟹ 4: `le_rnDeriv_of_le_window`. 4 ⟹ 1.
 
 **`reverseCarleson_iff_restrict_sphere`.** Apply `theorem2_1` to `μ` and to `μ.restrict (sphere 0 1)`; condition (4) is the same, `(μ.restrict S).restrict S = μ.restrict S`.
+
+## Implementation notes
+- `tendsto_balayage_zero`: the lower bound `δ ≤ |1 - conj w z|` on the thin windows is the private lemma `exists_le_norm_one_sub_conj_mul`, with `δ = min (ε/2) (1/2)`, `ε` a lower bound on `closure I`; positivity on `closure I` is `|1 - conj ζ z| = |z - ζ|`.
+- `le_balayage` (SIMPLIFICATION): the set `{θ ∈ (a,b) : |θ-θ₀| ≤ t}` contains an interval of length `t` (not only `t/2`), and the factor `(1-t)` of polar coordinates is bounded by its integral over `(1-h,1)`, which is at least `h/2`. The constant is `2^{-p-1}`. The two pointwise steps are `div_le_kernel` and `le_lintegral_arc_kernel`.
+- `le_lintegral_balayage` only assumes `μ` s-finite.
+- `measurableSet_of_arc` and `measurableSet_window` are now public, in `Hardy/Circle`.

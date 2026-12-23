@@ -22,3 +22,8 @@ The integrand is nonnegative and `2π`-periodic and `(a,b)` has length at most `
 **`hardyNorm_szegoKernel`.** Powers `1/p` of the two estimates; `(1-p)/p = -(1-1/p)`.
 
 **`norm_normalizedKernel_two_sq`.** `‖k_w‖_2² = 1/(1-|w|²)` (mean of `|1 - conj w z|^{-2}` on the unit circle: `TauCeti.circleAverage_inv_norm_sub_sq_of_mem_ball` in `TauCeti.Analysis.Complex.Poisson.InverseSquare`, or `TauCeti.circleAverage_poissonKernel`, or `norm_reproducingKernel_sq`), and for `|z| = 1`, `|1 - conj w z| = |z - w|`. So `|K_w(z)|² = (1-|w|²)/|z-w|² = poissonKernel 0 w z`. The paper says this for all `z`; it is true only on the circle (NOTEBOOK).
+
+## Implementation notes
+- `lintegral_kernel_le`: the estimate over the whole circle is the private lemma `intervalIntegral_kernel_le`. The integrand is even in `s`, so it is integrated over `(0, π)`, split at `π(1-ρ)`; the lower bound (ii) is proved only for `0 ≤ s ≤ π` (`div_pi_le_norm_one_sub_mul_exp`), and the second integral stops at `π` instead of `∞`.
+- New public lemmas of `Hardy/Norm`: `hardyNorm_rpow`, `differentiableOn_szegoKernel`, `continuousOn_szegoKernel`. That `1 - conj w z ≠ 0` and `|1 - conj w z| = |z - w|` for unimodular arguments come from Tau Ceti.
+- New module `Hardy/Circle` (imported by `Norm` and `Window`): facts on `circlePoint` (from `circleMap`), measurability of arcs and windows, and `setLIntegral_circlePoint`, the integral over any period.

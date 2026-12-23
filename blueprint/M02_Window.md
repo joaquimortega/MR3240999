@@ -11,3 +11,8 @@ Measurability: `window I h` is the preimage of `I` under `z ↦ z/|z|` (measurab
 Useful helper: `arcLength (circlePoint '' Icc a b) = ofReal (b-a)` for `a ≤ b ≤ a+2π`.
 
 **`restrict_sphere_le_of_carleson`** (remark of the introduction). For a closed arc `Ī` of length `ℓ`, `ε>0`: `Ī ⊂ circlePoint '' Ioo (a-ε) (b+ε)` and so `μ(Ī) ≤ μ(window of that arc) ≤ C(ℓ+2ε)`; hence `μ(Ī) ≤ Cℓ` (for `ℓ` near `2π` split the arc in two). Points have measure zero. Then `ν(closedBall x r) ≤ (ofReal C • arcLength)(closedBall x r)` for `|x| = 1`, `0 < r < 1`, and `VitaliFamily.measure_le_of_frequently_le` with `Besicovitch.vitaliFamily ν`, `Besicovitch.tendsto_filterAt` gives `ν ≤ C·arcLength`. This step is proved in `scratch/rv1_b.lean` (copy it). No case distinction on the sign of `C`.
+
+## Implementation notes
+- `le_measure_closedArc` is split in `le_measure_window_closedArc` (the `n+1` disjoint windows) and `iInter_window_subset` (the windows shrink into the arc; only the inclusion is needed).
+- `restrict_sphere_le_of_carleson`: closed arcs are only needed for `b - a < 2π` (the arcs cut by discs of radius `< 1`), so no arc is split in two and the measure of points is not used.
+- The facts on `circlePoint` and the measurability of arcs and windows are in `Hardy/Circle`.
